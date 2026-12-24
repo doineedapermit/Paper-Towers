@@ -261,7 +261,7 @@ function onHit(f, t) { const s = abil(t, 'slowhit'), a = abil(t, 'shred'), v = a
 
 // ---------- what the clever enemies do, once a step ----------
 const pals = (g, f, r, foot) => g.foes.filter(o => o !== f && o.hp > 0 && o.d > 0 && !FOES[o.type].fly && !(foot && FOES[o.type].wheels) && !FOES[o.type].boss && Math.hypot(o.x - f.x, o.y - f.y) < r);
-const TRICKS = {
+const TACTICS = {
   shield(g, f) { for (const o of pals(g, f, 74, true)) if (o.road === f.road && o.d < f.d) o.cover = true; },
   smoke(g, f) { for (const o of pals(g, f, 72)) o.smoke = true; },
   spot(g, f) { for (const o of pals(g, f, 92)) o.spot = true; },
@@ -290,7 +290,7 @@ const TRICKS = {
 };
 function tactics(g, dt) {
   for (const f of g.foes) for (const k of ['cover', 'smoke', 'spot', 'ward', 'drum', 'fix', 'parade']) if (f[k]) f[k] = false;
-  for (const f of g.foes) { const F = FOES[f.type]; if (f.boom > 0) f.boom -= dt; if (f.roll > 0) f.roll -= dt; if (F.trick && f.hp > 0 && f.d > 0 && !f.under) TRICKS[F.trick](g, f, F, dt); }
+  for (const f of g.foes) { const F = FOES[f.type]; if (f.boom > 0) f.boom -= dt; if (f.roll > 0) f.roll -= dt; if (F.trick && f.hp > 0 && f.d > 0 && !f.under) TACTICS[F.trick](g, f, F, dt); }
 }
 
 function step(g, dt) {
