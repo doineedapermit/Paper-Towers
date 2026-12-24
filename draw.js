@@ -313,7 +313,7 @@ function drawIcon(c, k) {
     look: () => { round(-3, -3, 10.5, 2.3); line('M5,5 L15,15', 3.4, BRASS); line('M-3,-8 L-3,2 M-8,-3 L2,-3', 2); }, whole: () => { line('M-15,-6 L-15,-13 L-7,-13 M15,-6 L15,-13 L7,-13 M-15,6 L-15,13 L-7,13 M15,6 L15,13 L7,13', 2.4); cut('M-7,-5 L7,-5 L7,5 L-7,5Z', BRASS, 0); },
     lock: () => { line('M-7,-2 L-7,-8 Q-7,-15 0,-15 Q7,-15 7,-8 L7,-2', 2.8); cut(RR(-11, -2, 22, 16, 1.5), IVORY, 4); cut(E(0, 5, 2.6), SLATE, 0); },
     medal: () => { cut('M-9,-19 L-1,-19 L3,-5 L-3,-5Z', ENAMEL, 0); cut('M9,-19 L1,-19 L-3,-5 L3,-5Z', IVORY, 2); cut(star(0, 6, 13, 9, 8), BRASS, 4); cut(E(0, 6, 7.2), SLATE, 0); cut(star(0, 6, 6, 2.5, 5), BRASS, 0); },
-    nomedal: () => { round(0, 2, 11, 1.6, 'rgba(236,227,204,.4)'); }, close: () => line('M-9,-9 L9,9 M9,-9 L-9,9', 2.6), prev: () => line('M5,-11 L-6,0 L5,11', 2.8), next: () => line('M-5,-11 L6,0 L-5,11', 2.8),
+    nomedal: () => { c.setLineDash([3, 2.6]); round(0, 6, 12, 1.4, 'rgba(236,227,204,.5)'); c.setLineDash([]); c.fillStyle = 'rgba(236,227,204,.22)'; c.fill(pathOf(star(0, 6, 6.5, 2.7, 5))); }, close: () => line('M-9,-9 L9,9 M9,-9 L-9,9', 2.6), prev: () => line('M5,-11 L-6,0 L5,11', 2.8), next: () => line('M-5,-11 L6,0 L-5,11', 2.8),
   }; (I[k] || I.up)(); c.restore(); pen = old;
 }
 // A cameo: an ivory profile on an enamel ground. i picks the headgear.

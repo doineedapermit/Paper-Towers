@@ -23,15 +23,15 @@ function cleanRoom(r) {
   return { term: r.t, seats, pick, phase: r.ph === 'r' ? 'race' : 'lobby', race: r.ph === 'r' ? r.r : null, cd: num(r.cd, 0, COUNT) ? r.cd : 0, full: isId(r.full) ? r.full : null };
 }
 function cleanSnap(s, pick) {
-  if (!isObj(s)) return null; const max = pick.mode === 'iron' ? 1 : LIVES, goal = MODES[pick.mode].goal;
+  if (!isObj(s)) return null; const max = pick.mode === 'iron' ? 1 : LIVES, goal = goalOf(pick), size = sizeOf(MAPS[pick.map]);
   if (!int(s.w, 0, goal || 9999) || !int(s.l, 0, max) || !int(s.b, 0, goal || 9999) || !int(s.n, 1, 9999) || !num(s.c, 0, 1e6)) return null;
   const pads = new Set(), towers = [], foes = [];
   for (const t of Array.isArray(s.t) ? s.t.slice(0, 60) : []) if (Array.isArray(t) && int(t[0], 0, MAPS[pick.map].pads.length - 1) && !pads.has(t[0]) && has(TOWERS, t[1]) && int(t[2], 1, 4) && int(t[3], 0, 1)) { pads.add(t[0]); towers.push(t.slice(0, 4)); }
-  for (const f of Array.isArray(s.f) ? s.f.slice(0, 40) : []) if (Array.isArray(f) && has(FOES, f[0]) && num(f[1], -200, W + 200) && num(f[2], -200, H + 200) && num(f[3], 0, 1)) foes.push(f.slice(0, 4));
+  for (const f of Array.isArray(s.f) ? s.f.slice(0, 60) : []) if (Array.isArray(f) && has(FOES, f[0]) && num(f[1], -200, size.w + 200) && num(f[2], -200, size.h + 200) && num(f[3], 0, 1)) foes.push(f.slice(0, 4));
   return { wave: s.w, lives: s.l, best: Math.max(s.b, s.w), runs: s.n, clock: s.c, time: goal && num(s.tm, 0, 1e6) ? s.tm : null, over: s.e === 1, won: !!goal && s.e === 2, towers, foes };
 }
 // The update for our own board.
-const packSnap = (g, me) => ({ w: g.wave, l: g.lives, b: Math.max(me.best, g.wave), n: me.runs, c: Math.round(g.wave ? clockOf(g) : 0), tm: me.time == null ? undefined : +me.time.toFixed(1), e: g.won ? 2 : g.over ? 1 : 0, t: g.towers.map(t => [t.pad, t.kind, t.lv, t.br || 0]), f: g.foes.filter(f => f.d > 0 && f.hp > 0).slice(0, 40).map(f => [f.type, Math.round(f.x), Math.round(f.y), +Math.max(0, Math.min(1, f.hp / f.max)).toFixed(2)]) });
+const packSnap = (g, me) => ({ w: g.wave, l: g.lives, b: Math.max(me.best, g.wave), n: me.runs, c: Math.round(g.wave ? clockOf(g) : 0), tm: me.time == null ? undefined : +me.time.toFixed(1), e: g.won ? 2 : g.over ? 1 : 0, t: g.towers.map(t => [t.pad, t.kind, t.lv, t.br || 0]), f: g.foes.filter(f => f.d > 0 && f.hp > 0).slice(0, 60).map(f => [f.type, Math.round(f.x), Math.round(f.y), +Math.max(0, Math.min(1, f.hp / f.max)).toFixed(2)]) });
 
 // ---------- a friend's board, shaped like a game so drawGame can show it ----------
 let vid = 1;
