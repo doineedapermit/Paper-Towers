@@ -44,7 +44,7 @@ vec3 sun=uSunC*d*sh*mix(1.,ao,.45),amb=mix(uGnd,uSky,N.y*.5+.5)*ao;vec3 lp=lamps
 vec3 H=normalize(uSun+V);float e=exp2(gl*8.+1.),s=pow(max(dot(N,H),0.),e)*(e+6.)*.035;vec3 F=mix(vec3(.045),alb*1.5,me);float fr=pow(1.-max(dot(N,V),0.),4.);
 c+=F*s*uSunC*sh*step(0.,nl)*(.25+gl)*2.;vec3 R=reflect(-V,N);vec3 env=mix(uGnd*.9,uSky*1.5,smoothstep(-.35,.5,R.y))+uSunC*.12*pow(max(dot(R,uSun),0.),6.)*cl;c+=env*(F+(1.-F)*fr*.8*gl)*mix(.12,1.,gl)*ao;c+=lp*F*2.;
 c+=uSky*fr*.35*ao*(N.y*.4+.6)*alb;return c;}
-vec3 haze(vec3 c,vec3 P){float d=distance(uCam,P);float k=uHaze.w*smoothstep(uHazeD.x,uHazeD.y,d);return mix(c,uHaze.rgb,k);}`;
+vec3 haze(vec3 c,vec3 P){c=clamp(c,0.,40.);float d=distance(uCam,P);float k=uHaze.w*smoothstep(uHazeD.x,uHazeD.y,d);return mix(c,uHaze.rgb,k);}`;
 const LIN = `vec3 lin(vec3 c){return c*c*(c*.305306+.682171)+c*.012522;}`;
 // ---------- the one material of all solid things ----------
 const VSOLID = d => `${d}\n${HEAD}

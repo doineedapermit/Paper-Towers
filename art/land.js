@@ -12,7 +12,7 @@ class Land {
   constructor(m, q) { this.m = m; this.q = q; this.look = lookOf(m); this.group = new T.Scene(); this.made = []; const mx = 300;
     this.s = 4; this.x0 = -mx; this.z0 = -360; this.nx = Math.ceil((m.w + mx * 2) / 4) + 1; this.nz = Math.ceil((m.h + 690) / 4) + 1; this.x1 = this.x0 + (this.nx - 1) * 4; this.z1 = this.z0 + (this.nz - 1) * 4; // what is painted
     const ex = max(640, m.w * .68); this.X0 = -ex; this.X1 = m.w + ex; this.Z0 = -m.h * 1.62 - 60; this.Z1 = m.h * 2.22 + 60; // what is there: upright phones see that far
-    this.level = this.look.chalk ? -40 : this.look.quay ? -11 : WATER; this.high = m.tide ? 4.9 : 0; this.tide = 0; this.sites = []; this.measure(); }
+    this.level = this.look.chalk ? -40 : this.look.quay ? -11 : WATER; this.high = m.tide ? 4.3 : 0; this.tide = 0; this.sites = []; this.measure(); }
   // places outside the painted ground are looked up in its margin, to and fro, as in two facing mirrors
   fold(v, a, b, p, q) { let t; if (v < a) { t = (a - v) % (2 * p); return t > p ? 2 * p - t : t; } if (v > b) { t = (v - b) % (2 * q); return b - a - (t > q ? 2 * q - t : t); } return v - a; }
   fx(x) { return this.fold(x, this.x0, this.x1, 240, 240); }
