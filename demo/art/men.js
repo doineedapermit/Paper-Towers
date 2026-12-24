@@ -70,7 +70,7 @@ const REST = { y: 0, x: 0, z: 0, yaw: 0, lean: 0, roll: 0, twist: 0, bend: 0, si
 function pose(p, root, out) {
   p = { ...REST, ...p }; const hip = mul(at(p.x, J.hip[1] + p.y, p.z, p.yaw, p.lean, p.roll), at(0, -J.hip[1], 0)), wst = ap(hip, ...J.waist), chest = mul(at(...wst, p.yaw + p.twist, p.lean + p.bend, p.roll + p.side), at(-J.waist[0], -J.waist[1], -J.waist[2])), nk = ap(chest, ...J.neck), head = mul(at(...nk, p.yaw + p.twist * .4 + p.hy, (p.lean + p.bend) * .35 + p.hz, p.roll * .4 + p.hx, .87), at(-J.neck[0], -J.neck[1], -J.neck[2]));
   const set = (i, m) => { out[i] = root ? mul(root, m) : m; }; set(B.hip, hip); set(B.chest, chest); set(B.head, head); set(B.tail, mul(mul(chest, at(-3, 20, 0, 0, p.tail)), at(3, -20, 0)));
-  const g = p.gun, gun = mul(chest, at(J.waist[0] + g[0], 19.4 + g[1], g[2], g[3], g[4], g[5] || 0)); set(B.gun, gun);
+  const g = p.gun, gun = p.drop != null ? at(6 + p.drop * 4, 1.1 + 14 * (1 - p.drop * p.drop), 5 + p.drop * 4, -.5 + p.drop * (1 + p.dn), .75 * (1 - p.drop), 1.45 * p.drop) : mul(chest, at(J.waist[0] + g[0], 19.4 + g[1], g[2], g[3], g[4], g[5] || 0)); set(B.gun, gun);
   for (const s of [-1, 1]) { const S = ap(chest, ...J.sh(s)), h = s > 0 ? p.hr : p.hl, W = h ? ap(chest, h[0], 19.4 + h[1], h[2]) : ap(gun, p.grip[s > 0 ? 0 : 1], -.5, 0), pole = ART.dir(chest, -.55, -.9, s * (h && h[3] != null ? h[3] : .75)), [E, w] = limb(S, W, LEN.ua, LEN.la + .8, pole), u = s > 0 ? B.uaR : B.uaL; const back = ART.dir(chest, -1, .1, 0); set(u, mul(look(S, sub(E, S), back), BI['ua' + s])); set(u + 1, mul(look(E, sub(w, E), back), BI['la' + s]));
     const H = ap(hip, ...J.th(s)), f = s > 0 ? p.fr : p.fl, A = [f[0], f[1], f[2]], [K, a] = limb(H, A, LEN.th, LEN.sh, ART.dir(hip, 1, 0, s * .18)), t = s > 0 ? B.thR : B.thL, fw = ART.dir(hip, 1, 0, 0); set(t, mul(look(H, sub(K, H), fw), BI['th' + s])); set(t + 1, mul(look(K, sub(a, K), fw), BI['sh' + s])); set(t + 2, mul(at(...a, p.yaw * .6 + (f[4] || 0), f[3]), at(0, -1.9, -2.5 * s))); }
   return out;
@@ -84,7 +84,8 @@ function gait(ph, st, run, id = 0) {
 // rifle carries, so a column never looks like copies
 const CARRY = [[4.2, -5.6, 1.8, -.75, .55, 0], [1.2, -4.8, 4.6, -.1, 1.22, 0], [3.8, -6.6, 2.4, -.35, .1, 0], [4, -4.6, 1.2, -1.05, .8, 0]];
 // how a body goes down. t: 0..1 falling, n: which way
-function fallPose(t, n) { const e = t * t * (3 - 2 * t), s = n % 2 ? 1 : -1, k = n % 4, b = min(1, t * 1.8);
+const fallPose = (t, n) => Object.assign(fall(t, n), { drop: min(1, t * 1.15), dn: n % 5 * .4 });
+function fall(t, n) { const e = t * t * (3 - 2 * t), s = n % 2 ? 1 : -1, k = n % 4, b = min(1, t * 1.8);
   if (k === 0) return { lean: lerp(-.1, 1.5, e), y: lerp(0, -9.6, e * e), x: -4 * e, bend: lerp(0, .25, b) - .2 * e, hz: .4 * b, fl: [lerp(0, 9, e), 1.9 + 1.2 * e, -3.2, 1.2 * e], fr: [lerp(1, 7, e), 1.9 + sin(t * PI) * 5, 3.4, 1.3 * e], hl: [2, 5 - 4 * e, -9, .2], hr: [-1, 6 - 6 * e, 9, .2], gun: [8 * e + 3, 2, 6 + 5 * e, .9 * s, .6 * (1 - e), 0] }; // thrown on his back
   if (k === 1) return { lean: lerp(-.15, -1.45, e), y: lerp(0, -9.2, e), x: 3 * e, bend: -.35 * b + .3 * e, hz: .5 * e, fl: [lerp(0, -7.5, e), 1.9, -2.6, -1.1 * e], fr: [lerp(2, -6, e), 1.9 + .8 * e, 3, -1.2 * e], hl: [6, 1 + 2 * e, -5, .6], hr: [5, 3 * e - 2, 7, .6], gun: [9, -1, 3, .5 * s, -.2, 1] }; // on his face
   if (k === 2) return { roll: lerp(0, 1.45 * s, e), y: lerp(0, -9.2, e * e), z: 2 * s * e, bend: -.5 * b, yaw: .5 * e * s, fl: [lerp(0, 4, e), 1.9 + 1.5 * e * (s > 0 ? 1 : 0), -2.6 - 3 * e * s, 0], fr: [lerp(0, -3, e), 1.9 + 1.5 * e * (s < 0 ? 1 : 0), 2.6 - 3 * e * s, 0], hl: [5, -5 + 2 * e, -3, .8], hr: [4.5, -6 + 3 * e, 2, .8], gun: [7, -9 * e, 6, .8, -.6 * e, 0] }; // folds over sideways

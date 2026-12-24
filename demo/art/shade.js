@@ -23,7 +23,7 @@ function paintLayers() {
 // ---------- smoke and fire: four puffs. rg = which way the surface faces, blue = inner detail, alpha = how thick ----------
 function paintPuffs() {
   const S = 128, d = new Uint8Array(S * S * 4 * 4); for (let l = 0; l < 4; l++) { const H = new Float32Array(S * S), r = rnd(l * 9 + 3), B = []; for (let i = 0; i < 15; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * .5; B.push([Math.cos(a) * q, Math.sin(a) * q, .24 + r() * .26]); } for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let u = x / S * 2 - 1, v = y / S * 2 - 1; const wx = fbm(u * 3 + 9, v * 3 + l * 5, 3) - .5, wy = fbm(u * 3 + 40, v * 3 + l * 5, 7) - .5; u += wx * .4; v += wy * .4; let h = 0; for (const b of B) { const q = 1 - ((u - b[0]) ** 2 + (v - b[1]) ** 2) / (b[2] * b[2]); if (q > 0) h = Math.max(h, Math.sqrt(q) * b[2] * 1.7 + .12) ; } H[y * S + x] = h + fbm(u * 5, v * 5, l) * .16 * (h > 0 ? 1 : 0); }
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const g = (i, j) => H[Math.max(0, Math.min(S - 1, y + j)) * S + Math.max(0, Math.min(S - 1, x + i))], nx = (g(-2, 0) - g(2, 0)) * 5, ny = (g(0, -2) - g(0, 2)) * 5, n = Math.hypot(nx, ny, 1), o = (l * S * S + y * S + x) * 4, e = 1 - Math.max(0, Math.hypot(x / S * 2 - 1, y / S * 2 - 1) - .7) / .3; d[o] = (nx / n * .5 + .5) * 255; d[o + 1] = (ny / n * .5 + .5) * 255; d[o + 2] = fbm(x / S * 7 + l * 3, y / S * 7, 77) * 255; d[o + 3] = clamp(Math.min(1, H[y * S + x] * 1.5) * clamp(e)) * 255; } }
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const g = (i, j) => H[Math.max(0, Math.min(S - 1, y + j)) * S + Math.max(0, Math.min(S - 1, x + i))], nx = (g(-2, 0) - g(2, 0)) * 5, ny = (g(0, -2) - g(0, 2)) * 5, n = Math.hypot(nx, ny, 1), o = (l * S * S + y * S + x) * 4, e = 1 - Math.max(0, Math.hypot(x / S * 2 - 1, y / S * 2 - 1) - .7) / .3; d[o] = (nx / n * .5 + .5) * 255; d[o + 1] = (ny / n * .5 + .5) * 255; d[o + 2] = fbm(x / S * 7 + l * 3, y / S * 7, 77) * 255; d[o + 3] = clamp(Math.pow(Math.min(1, H[y * S + x] * 1.25), 1.5) * clamp(e) ** 1.4) * 255; } }
   const t = new T.DataArrayTexture(d, S, S, 4); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 // ---------- things every shader knows ----------
@@ -31,7 +31,7 @@ const U = { uVP: { value: new T.Matrix4() }, uSVP: { value: new T.Matrix4() }, u
 const HEAD = `precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;precision highp sampler2DShadow;
 uniform mat4 uVP,uSVP;uniform vec3 uCam,uSun,uSunC,uSky,uGnd;uniform vec4 uHaze;uniform vec2 uHazeD,uWind;uniform float uTime,uWet,uShPx,uNight,uBump,uCloud;uniform vec4 uLP[10];uniform vec3 uLC[10];`;
 const VNOISE = `float hh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3)*.08;}`;
-const LAMPS = `vec3 lamps(vec3 P,vec3 N,float wrap){vec3 c=vec3(0);for(int i=0;i<10;i++){vec3 d=uLP[i].xyz-P;float r=uLP[i].w,q=dot(d,d);if(q>r*r*9.)continue;float k=r*r/(q+r*r*.12)*max(0.,1.-q/(r*r*9.));c+=uLC[i]*k*.12*clamp((dot(N,d)/sqrt(q+1.)+wrap)/(1.+wrap),0.,1.);}return c;}`;
+const LAMPS = `vec3 lamps(vec3 P,vec3 N,float wrap){vec3 c=vec3(0);for(int i=0;i<10;i++){vec3 d=uLP[i].xyz-P;float r=uLP[i].w,q=dot(d,d);if(q>r*r*9.)continue;float k=r*r/(q+r*r*.12)*max(0.,1.-q/(r*r*9.));c+=uLC[i]*k*.12*clamp((dot(N,d)/sqrt(q+1.)+wrap)/(1.+wrap),0.,1.);}return c/(1.+max(c.r,max(c.g,c.b))*.16);}`;
 const LIGHT = VNOISE + `uniform sampler2DShadow uSh;
 float shadowAt(vec3 P,vec3 N){vec4 s=uSVP*vec4(P+N*1.1,1.);vec3 q=s.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.||q.z>1.)return 1.;q.z-=.0012;float r=0.;float a=hh(gl_FragCoord.xy)*6.28;vec2 d=vec2(cos(a),sin(a))*uShPx*1.6,e=vec2(-d.y,d.x);
 r+=texture(uSh,vec3(q.xy+d,q.z));r+=texture(uSh,vec3(q.xy-d,q.z));r+=texture(uSh,vec3(q.xy+e,q.z));r+=texture(uSh,vec3(q.xy-e,q.z));r+=texture(uSh,q);return r*.2;}
@@ -89,7 +89,11 @@ vec3 G=N;N=normalize(vN);float sh=shadowAt(vP,N*2.);vec3 c=surface(vP,N,a,vA,.12
 #else
 float sh=shadowAt(vP,normalize(vN));vec3 c=surface(vP,N,a,vA,gl,me,L==2||L==5||L==10?.28:.08,sh);
 #endif
-c+=vC*em*em*mix(.6,9.,uNight);c+=vec3(1.,.93,.8)*vI.y*.55;
+
+#ifdef BONES
+{vec3 V=normalize(uCam-vP);float rim=pow(1.-max(dot(N,V),0.),3.);c+=a*(uSky*.34+uSunC*.10)*vA*(1.-vI.z);c+=(uSunC*.10+uSky*.12)*rim*max(N.y*.6+.5,0.)*vA*(1.-vI.z)*(.35+a*2.);}
+#endif
+c+=vC*em*em*mix(.6,9.,uNight);c+=vec3(1.,.8,.55)*vI.y*.2;
 c=haze(c,vP);o=vec4(c,al);}`;
 const FSHADOW = d => `${d}\n${HEAD}uniform sampler2DArray uDet;in vec4 vM;in vec2 vU;flat in vec4 vI;in vec3 vP,vN,vC;in float vA;out vec4 o;void main(){
 #ifdef LEAF
