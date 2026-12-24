@@ -313,7 +313,7 @@ function step(g, dt) {
     if (f.stun > 0) {} else if (f.held) { if ((f.atkT -= dt) <= 0) { f.atkT = 1; wound(g, f.held, F.atk * (1 + g.wave * .11)); } }
     else { let sp = F.sp; if (officers.length && !F.rally && !F.fly && officers.some(o => Math.hypot(o.x - f.x, o.y - f.y) < 90)) { sp *= 1.35; f.fast = true; } else f.fast = false; const go = sp * (1 - Math.min(.76, Math.max(f.slow, f.slowT > 0 ? f.slowV : 0))) * dt, z = f.road.span; if (!(g.blown > 0 && z && f.d < z[0] && f.d + go >= z[0] - 6)) f.d += go; }
     if (f.setT > 0) f.d = from; else if (f.rev > 0) f.d += (f.d - from) * f.rev;
-    f.slowed = f.slow > 0 || f.slowT > 0; f.slow = 0; if (F.dig) { const k = f.d / f.road.len; f.under = k > .28 && k < .5; }
+    f.slowed = f.slow > 0 || f.slowT > 0; f.slow = 0; if (F.dig) { const k = f.d / f.road.len; f.under = k > .28 && k < .5 && f.d < f.road.len * .28 + 420; }
     const p = pointAt(f.road, f.d); f.x = p.x - Math.sin(p.a) * f.off; f.y = p.y + Math.cos(p.a) * f.off; f.a = p.a;
     if (f.d >= f.road.len) { f.hp = 0; const c = Math.min(g.lives, F.cost || 1); g.lives -= c; g.ev.push('leak'); g.log.push([c, f.type]); g.fx.push({ k: 'leak', x: 0, y: 0, t: .5 }); }
   }
