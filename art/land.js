@@ -34,7 +34,7 @@ class Land {
   okay(x, z, a, b, c) { return this.bil(this.road, x, z) > a && this.bil(this.wet, x, z) > b && this.bil(this.pd, x, z) > c && hyp(this.m.hq[0] - x, this.m.hq[1] - z) > 95; }
   // ---------- the lie of the land ----------
   *shape() { const { nx, nz, s, x0, z0, m, look: L, road, wet, pd, dark, sea } = this, H = this.H = new Float32Array(nx * nz), sd = m.no * 31, r = rnd(sd + 5), mk = this.mk = new Uint16Array(nx * nz * 4), [hx, hz] = m.hq, peaks = (m.deco || []).filter(d => d[0] === 'peak' || d[0] === 'mill'), amp = L.amp, half = v => hf(clamp(v));
-    const natural = (x, z) => { if (L.shape === 'peaks') { const a = 1 - abs(fbm(x * .0058, z * .0066, sd, 4) * 2 - 1); return (a * a * 1.05 + .06) * amp + fbm(x * .035, z * .035, sd + 9, 2) * 9; } if (L.shape === 'mesa') { const q = fbm(x * .0046, z * .0056, sd, 4); return ease(.47, .505, q) * amp * .5 + ease(.57, .6, q) * amp * .5 + q * 9; } if (L.shape === 'dunes') { const q = fbm(x * .0042, z * .0042, sd, 3), u = (x * .42 + z + q * 430) / 124, f = u - floor(u), k = f < .7 ? f / .7 : (1 - f) / .3; return amp * k * k * (3 - 2 * k) * (.25 + q) + fbm(x * .03, z * .03, sd, 2) * 2; } return (fbm(x * .006, z * .006, sd, 3) - .43) * amp + (fbm(x * .03, z * .03, 9, 2) - .5) * (L.shape === 'mud' ? 7 : 3); };
+    const natural = (x, z) => { if (L.shape === 'peaks') { const a = 1 - abs(fbm(x * .0040 + 3, z * .0048, sd, 3) * 2 - 1), b = 1 - abs(fbm(x * .013, z * .015, sd + 4, 2) * 2 - 1); return (a * a * a * 1.2 + .05 + b * a * .28) * amp + fbm(x * .035, z * .035, sd + 9, 2) * 3; } if (L.shape === 'mesa') { const q = fbm(x * .0046, z * .0056, sd, 4); return ease(.47, .505, q) * amp * .5 + ease(.57, .6, q) * amp * .5 + q * 9; } if (L.shape === 'dunes') { const q = fbm(x * .0042, z * .0042, sd, 3), u = (x * .36 + z + q * 250 + noise(x * .018, z * .018, sd) * 34) / 138, f = u - floor(u), k = f < .7 ? f / .7 : (1 - f) / .3; return amp * k * k * (3 - 2 * k) * (.12 + 1.25 * ease(.3, .62, fbm(x * .0036, z * .005, sd + 8, 2))) + fbm(x * .03, z * .03, sd, 2) * 2; } return (fbm(x * .006, z * .006, sd, 3) - .43) * amp + (fbm(x * .03, z * .03, 9, 2) - .5) * (L.shape === 'mud' ? 7 : 3); };
     const cragged = L.shape === 'peaks' || L.shape === 'mesa';
     for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) { const x = x0 + i * s, z = z0 + j * s, o = j * nx + i, rd = road[o], q = pd[o]; const rise = L.rise * (cragged ? .42 + noise(x * .011, z * .011, 4) * .9 : 1), hq = hyp(hx - x, (hz - z) * 1.1); let h = natural(x, z) * ease(27, rise, rd) * ease(44, 44 + rise * .62, q) * ease(72, 150, hq);
         const side = max(0, -x - 30, x - m.w - 40), up = max(0, -z - 30), low = max(0, z - m.h - 30); h += L.rim * (ease(0, 380, side) * .7 + ease(0, 340, up) + ease(0, 300, low) * .25) * (.35 + fbm(x * .0065, z * .0065, 21, 3)) * ease(30, 110, rd);
@@ -49,13 +49,13 @@ class Land {
     for (let j = 0; j < nz; j++) for (let i = 1; i < nx; i++) { const o = j * nx + i; cap[o] = min(cap[o], cap[o - 1] + 5); }
     for (let o = 0; o < nx * nz; o++) { const c = cap[o] + 1; if (H[o] > c - 14) { const k = clamp((H[o] - c + 14) / 28); H[o] = c - 14 + 14 * (1 - (1 - k) * (1 - k)) ; } } yield;
     // building places, headquarters, the road, the shore
-    const beach = L.beach || (sea ? 30 : 0), lv = this.level, clay = !sea || m.ice;
+    const beach = L.beach || (sea ? (L.marsh ? 14 : 30) : 0), lv = this.level, clay = !sea || m.ice;
     for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) { const x = x0 + i * s, z = z0 + j * s, o = j * nx + i, rd = road[o], w = wet[o], sh = w - 37; let h = H[o], hq = hyp(hx - x, (hz - z) * 1.1);
         if (pd[o] < 66) m.pads.forEach((p, k) => { const d = hyp(p[0] - x, p[1] - z); if (d < 66) { const t = this.padH[k], up = m.ground[k] === 'high'; h = lerp(h, t, up ? ease(55, 41, d + (noise(x * .09, z * .09, 6) - .5) * 5) : ease(60, 37, d)); } }); if (hq < 130) h = lerp(h, 1, ease(120, 74, hq));
         const lip = sin(clamp((rd - 18) / 9) * PI) * 1.2 - (1 - ease(10, 20, rd)) * .7, rk = ease(34, 21, rd); h = lerp(h, 0, rk) + lip * (sea && sh < 12 ? .3 : 1);
         if (this.river) { h += (h + 1 > 0 ? -(h - .3) : 0) * ease(74, 46, w) * .85; h = lerp(h, -15 + noise(x * .05, z * .05, 3) * 3, ease(44, 27, w)); }
         else if (sea) { if (m.ice) { h = lerp(h, -2.2, ease(26, 2, sh)); } else if (L.chalk) { h = sh > 0 ? lerp(-22, h + 2.5 * ease(22, 5, sh), ease(0, 9, sh)) : lerp(-22, lv - 9, ease(0, -14, sh)); } else if (L.quay) { h = sh > 5 ? h : lerp(max(h, .6), lv - 12, ease(5, -2, sh)); }
-          else { if (sh > 0) { const p = lv + sh * (6.4 / beach); h = lerp(min(p, h), h, max(ease(beach * .75, beach * 1.35, sh), m.wade ? 0 : ease(36, 24, rd))); } else h = lv - min(5, -sh * .2) - ease(0, 110, -sh) * 13; if (m.wade && rd < 46 && sh < 40) h = max(h, lerp(-60, sh > 0 ? h : lv - 1.2 + sh * .012, ease(46, 24, rd))); } }
+          else { if (sh > 0) { const p = lv + sh * (6.4 / beach); h = lerp(min(p, h), h, max(ease(beach * .75, beach * 1.35, sh), m.wade ? 0 : ease(36, 24, rd))); } else h = lv - min(5, -sh * .2) - ease(0, 110, -sh) * 13; if (m.wade && rd < 46 && sh < 40) h = max(h, lerp(-60, sh > 0 ? h : lv - 2.6 + sh * .02, ease(50, 14, rd))); } }
         H[o] = h; } if (j % 90 === 89) yield; }
     // shell holes
     this.craters = []; const want = L.craters ? L.craters * (m.w + 400) * (m.h + 300) / 15000 : m.chapter === 0 && L.sky !== 'morning' ? 7 * m.w / 960 : 0; m.pads.forEach((p, i) => { if (m.ground[i] === 'front') for (let k = 0; k < 5; k++) { const a = r() * 6.28, d = 47 + r() * 14, x = p[0] + cos(a) * d, z = p[1] + sin(a) * d; if (this.bil(road, x, z) > 27 && this.bil(wet, x, z) > 60) this.craters.push([x, z, 7 + r() * 5]); } });
@@ -65,6 +65,8 @@ class Land {
     const yards = [...(m.deco || []).filter(d => !['peak', 'pond', 'mill', 'wall', 'sub', 'dam', 'cable'].includes(d[0])).map(d => [d[1], d[2] + 6, 70]), ...(m.village ? m.village.at.map(v => [v[0], v[1] + 4, m.village.well ? 52 : 80]) : []), ...(m.relic ? [[m.relic[0], m.relic[1], 62]] : [])], beds = L.bed ? m.paths.flatMap(p => p.spans.map(z => { const a = []; for (let d = z[0]; d <= z[1]; d += 12) a.push(pointAt(p, d)); return a; })) : [], B = beds.length ? this.span(beds, 60) : null; this.yards = yards; if (B) this.bed = B;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * s, z = z0 + j * s, o = j * nx + i; let g = 0, y = 0; for (const q of m.mire || []) { const d = hyp(q[0] - x, q[1] - z) + (fbm(x * .013, z * .013, 31, 2) - .5) * 60; g = max(g, ease(q[2] + 6, q[2] - 30, d)); } for (const q of yards) y = max(y, ease(q[2], q[2] * .5, hyp(q[0] - x, (q[1] - z) * 1.25))); if (g > 0 && road[o] > 20) H[o] -= g * 2.4 * ease(20, 34, road[o]); mk[o * 4] = half(K[o]); mk[o * 4 + 1] = half(g); mk[o * 4 + 2] = half(y); mk[o * 4 + 3] = B ? half(ease(46, 26, B[o])) : 0; } yield; }
   h(x, z) { return this.bil(this.H, x, z); }
+  signs(g, dt, view) { if (this.sign) this.sign.follow(view, g, dt); }
+  cast(view, g) { if (this.sign) this.sign.cast(view, g); }
   heightAt(x, z) { return this.foot(x, z); }
   // where feet and wheels are: on a bridge it is the deck, on the ice its surface, in the surf they wade
   foot(x, z) { let h = this.bil(this.H, x, z); for (const b of this.bridges) { const c = cos(b.a), s = sin(b.a), dx = x - b.x, dz = z - b.y, u = dx * c + dz * s, v = -dx * s + dz * c; if (abs(u) < 62 && abs(v) < 26) h = max(h, 2.2 + 3.4 * (1 - (u / 62) ** 2)); } if (this.rail && this.bil(this.road, x, z) < 14) h += .9; return h; }
@@ -81,15 +83,15 @@ class Land {
   uni(o) { const v = value => ({ value }); return { ...U, tC: v(this.rt && this.rt.textures[0]), tN: v(this.rt && this.rt.textures[1]), map: v(this.map), box: v(new T.Vector4(this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0)), uSea: this.seaU || (this.seaU = v(this.level)), ...o }; }
   // ---------- painting: once per map, the colour of the ground and its fine shape, a strip at a time ----------
   *paint(gl) { const L = this.look, m = this.m, ratio = (this.z1 - this.z0) / (this.x1 - this.x0), w = Math.round(this.q.ground * min(1.12, .92 + m.w / 9600)), h = Math.round(w * ratio), rt = this.rt = new T.WebGLRenderTarget(w, h, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: 4, wrapS: T.MirroredRepeatWrapping, wrapT: T.MirroredRepeatWrapping });
-    const pads = m.pads.map((p, i) => new T.Vector4(p[0], p[1], { flat: 0, mud: 1, front: 2, high: 3, low: 4 }[m.ground[i]], 0)), v = value => ({ value }), P = [L.low, L.high, L.spot, L.dirt, ...L.road, ...L.rock, L.sand, ...L.crops].map(c3), def = { FIELD: L.field > 0, SNOW: L.snow > 0, PATCHY: L.patchy, PEAKS: L.shape === 'peaks', MESA: L.shape === 'mesa', DUNES: L.shape === 'dunes', DESERT: m.chapter === 3, MUD: L.craters > 0, TOWN: L.town, SEA: this.sea && !m.ice && m.sea || m.isle, LAKE: m.lake && !m.ice, ICE: m.ice, RIVER: this.river, CHALK: L.chalk, QUAY: L.quay, RAIL: m.rail, GREEN: L.green };
+    const pads = m.pads.map((p, i) => new T.Vector4(p[0], p[1], { flat: 0, mud: 1, front: 2, high: 3, low: 4 }[m.ground[i]], 0)), v = value => ({ value }), P = [L.low, L.high, L.spot, L.dirt, ...L.road, ...L.rock, L.sand, ...L.crops].map(c3), def = { FIELD: L.field > 0, SNOW: L.snow > 0, PATCHY: L.patchy, PEAKS: L.shape === 'peaks', MESA: L.shape === 'mesa', DUNES: L.shape === 'dunes', DESERT: m.chapter === 3, MUD: L.craters > 0, TOWN: L.town, SEA: this.sea && !m.ice && !L.marsh && (m.sea || m.isle), LAKE: L.marsh || (m.lake || m.deco && m.deco.some(d => d[0] === 'pond')) && !m.ice, ICE: m.ice, RIVER: this.river, CHALK: L.chalk, QUAY: L.quay, RAIL: m.rail, GREEN: L.green };
     const mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, uniforms: { m: v(this.map), k2: v(this.cover), sd: v(this.seedT), K: v(P), P: v(pads), box: v(new T.Vector4(this.x0, this.z0, this.x1 - this.x0, this.z1 - this.z0)), hq: v(new T.Vector2(...m.hq)), g: v(new T.Vector2(1 / this.nx, 1 / this.nz)), uS: v(L.snow), uB: v(L.beach), uF: v(new T.Vector4(...this.cells)), uL: v(this.level), uBed: v(c3(L.bed || 0)) }, vertexShader: 'precision highp float;in vec3 position;out vec2 vU;void main(){vU=position.xy*.5+.5;gl_Position=vec4(position.xy,0,1);}', fragmentShader: `${Object.keys(def).filter(k => def[k]).map(k => `#define ${k} 1\n`).join('')}precision highp float;precision highp sampler2D;in vec2 vU;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;uniform sampler2D m,k2,sd;uniform vec3 K[15],uBed;uniform vec4 P[${pads.length}],box,uF;uniform vec2 hq,g;uniform float uS,uB,uL;${VNOISE}
 const vec3 SNOW1=vec3(.80,.845,.885),SNOW2=vec3(.875,.90,.92);float H;
 vec3 col(vec2 p,vec2 uv,vec2 gr0,out float wet,out float grass){vec4 t=texture(m,uv),k=texture(k2,uv);float n1=fb(p*.021),n2=fb(p*.09+9.),n3=vn(p*.55),n4=vn(p*1.7),big=fb(p*.0072+31.),slope=length(gr0);float rd=t.g+(n2-.5)*7.+(n3-.5)*2.,w=t.b+(n2-.5)*7.,away=smoothstep(30.,74.,rd);wet=0.;grass=1.;H=n3*.5+n4*.3;
 vec3 c=mix(K[0],K[1],smoothstep(.32,.68,n1*.55+big*.45));c=mix(c,K[2],smoothstep(.5,.76,n2)*.5);vec3 open=c;
 #ifdef FIELD
 {vec2 q=p+(vec2(vn(p*.02),vn(p*.02+40.))-.5)*26.;ivec2 ci=ivec2(floor((q-box.xy)/uF.zw))+2;float a=1e9,b=1e9;vec4 s=vec4(0);for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec4 e=texelFetch(sd,clamp(ci+ivec2(i,j),ivec2(0),ivec2(uF.xy)-1),0);vec2 d=(e.xy-q)*vec2(.8,1);float z=dot(d,d);if(z<a){b=a;a=z;s=e;}else if(z<b)b=z;}
-float edge=sqrt(b)-sqrt(a),cs=cos(s.w),sn=sin(s.w),fu=p.x*cs+p.y*sn+(n1-.5)*9.,fv=-p.x*sn+p.y*cs,fur=sin(fu*.98)*.5+.5,soft=vn(vec2(fu*.24,fv*.03));int z=int(s.z);if(z<3){vec3 A=K[9+z*2],B=K[10+z*2];c=mix(A,B,clamp(fur*.42+soft*.58,0.,1.));c*=.93+n3*.12;H+=fur*(z==1?.3:.55)*away;grass=z==0?.05:z==1?.5:.75;}else if(z==4)c=mix(open,K[1]*1.05,.4);
-c=mix(open*.80,c,smoothstep(1.5,8.,edge+n2*4.-2.));c=mix(open,c,smoothstep(40.,86.,rd)*smoothstep(54.,78.,t.a)*smoothstep(50.,76.,w));grass=mix(1.,grass,away);}
+float edge=sqrt(b)-sqrt(a),cs=cos(s.w),sn=sin(s.w),fu=p.x*cs+p.y*sn+(n1-.5)*9.,fv=-p.x*sn+p.y*cs,fur=sin(fu*.98)*.5+.5,soft=vn(vec2(fu*.24,fv*.03));int z=int(s.z);if(z<3){vec3 A=K[9+z*2],B=K[10+z*2];c=mix(A,B,clamp(fur*.26+soft*.56+.09,0.,1.));c*=.93+n3*.12;H+=fur*(z==1?.3:.55)*away;grass=z==0?.05:z==1?.5:.75;}else if(z==4)c=mix(open,K[1]*1.05,.4);
+c=mix(open*.80,c,smoothstep(1.5,8.,edge+n2*4.-2.));c=mix(open,c,smoothstep(46.,100.,rd)*smoothstep(54.,84.,t.a)*smoothstep(50.,76.,w));grass=mix(1.,grass,away);}
 #endif
 c*=.88+n1*.24;c=mix(c,c*vec3(1.1,1.02,.86),smoothstep(.45,.8,vn(p*.008+3.)));
 #ifdef DESERT
@@ -104,7 +106,7 @@ grass=0.;{float rip=sin((p.x*.34+p.y+n1*52.)*.62)*.5+.5;H=n3*.25+rip*.5*smoothst
 // bare rock where it is steep, snow where it can lie
 float st=slope+(n2-.5)*.42+(n3-.5)*.16;
 #ifdef PEAKS
-{float r=smoothstep(.50,.86,st);vec3 ro=mix(K[6],K[7],clamp(vn(vec2(p.x*.09,t.r*.5+p.y*.05))*.7+n3*.4,0.,1.));c=mix(c,ro,r);grass*=1.-r;H=mix(H,n3*1.1+n4*.6,r);}
+{float r=smoothstep(.50,.86,st);float cz=1.-abs(fb(p*vec2(.052,.03)+t.r*.02)*2.-1.);vec3 ro=mix(K[6],K[7],clamp(cz*.75+n3*.3-.1,0.,1.));ro=mix(ro,ro*vec3(1.05,1.,.93),n1*.6);c=mix(c,ro,r);grass*=1.-r;H=mix(H,n3*1.1+n4*.6+cz,r);}
 #endif
 #ifdef MESA
 {float r=smoothstep(.34,.70,st);float bd=vn(vec2(t.r*.55,p.x*.012+p.y*.01));vec3 ro=mix(K[6],K[7],clamp(bd*.8+n3*.3,0.,1.));c=mix(c,ro,r);H=mix(H,n3*.8,r);}
@@ -116,7 +118,11 @@ lie=uS*1.5-1.05+(big-.5)*3.+(n2-.5)*.8;
 #else
 lie+=clamp(t.r*.014,0.,1.);
 #endif
-float s=smoothstep(-.06,.14,lie)*smoothstep(1.0,.62,st);s*=mix(.85,1.,away);vec3 sn=mix(SNOW1,SNOW2,smoothstep(.3,.7,n1));sn=mix(sn,sn*vec3(.90,.95,1.03),smoothstep(.5,.75,n2)*.5);c=mix(c,sn,s);grass*=1.-s;H=mix(H,n3*.22+n1*1.2,s);}
+float s=smoothstep(-.06,.14,lie)*smoothstep(1.02,.70,st);
+#ifndef PATCHY
+float ledge=vn(vec2(t.r*.13+n1*2.2+n2*.8,dot(p,vec2(.011,.006))));s=max(s,smoothstep(.56,.70,ledge+(n3-.5)*.16)*smoothstep(1.9,1.3,st)*smoothstep(-.3,.2,lie));
+#endif
+s*=mix(.85,1.,away);vec3 sn=mix(SNOW1,SNOW2,smoothstep(.3,.7,n1));sn=mix(sn,sn*vec3(.90,.95,1.03),smoothstep(.5,.75,n2)*.5);c=mix(c,sn,s);grass*=1.-s;H=mix(H,n3*.22+n1*1.2,s);}
 #endif
 #ifdef CHALK
 {float r=smoothstep(64.,46.,t.b+(n2-.5)*10.);c=mix(c,vec3(.86,.85,.80)*(.88+n3*.16),r);grass*=1.-r;}
@@ -129,6 +135,9 @@ float s=smoothstep(-.06,.14,lie)*smoothstep(1.0,.62,st);s*=mix(.85,1.,away);vec3
 #endif
 #ifdef LAKE
 {float b=smoothstep(66.,45.,w);c=mix(c,mix(K[3],K[8],.6)*(.86+n3*.22),b*.9);grass*=1.-smoothstep(54.,46.,w);}
+#endif
+#ifdef TOWN
+{vec2 b=vec2(176.,122.),q=mod(p+vec2(40.,60.),b);float st=min(min(q.x,b.x-q.x),min(q.y,b.y-q.y));float e=smoothstep(14.5,12.,st+(n2-.5)*3.);vec2 g=p/vec2(7.,7.);vec2 f=abs(fract(g)-.5);vec3 pv=mix(K[4],K[3],.45)*(.78+.16*hh(floor(g))+n3*.16)*mix(.86,1.,smoothstep(.5,.4,max(f.x,f.y)));c=mix(c,mix(K[3],K[1],n2)*(.9+n3*.25),.6);c=mix(c,pv,e*smoothstep(.72,.5,n1));grass*=.3*(1.-e);}
 #endif
 #ifdef RIVER
 {float bank=smoothstep(56.,40.,w);c=mix(c,mix(mix(K[3],K[8],.5),K[3]*.62,smoothstep(47.,34.,w))*(.78+n3*.45),bank);grass*=1.-smoothstep(50.,43.,w);}
@@ -146,17 +155,17 @@ if(k.g>.01){
 #ifdef DESERT
 float sw=vn(vec2(length(p-hq)*.05,n1*4.));vec3 z=mix(vec3(.43,.29,.16),vec3(.58,.41,.24),smoothstep(.3,.7,n1+.25*sin(n1*40.)*.4));wet=max(wet,k.g*.32);H=mix(H,sin(n1*46.)*.5,k.g);
 #else
-vec3 z=mix(vec3(.165,.125,.09),vec3(.30,.235,.165),n2*.6+n3*.4);wet=max(wet,k.g*smoothstep(.50,.60,n2+n1*.12));
+vec3 z=mix(vec3(.215,.165,.115),vec3(.36,.285,.20),n2*.6+n3*.4);wet=max(wet,k.g*smoothstep(.60,.70,n2+n1*.12));
 #endif
 c=mix(c,z,k.g*.9);grass*=1.-k.g;}
 // building places by kind
 if(t.a<64.)for(int i=0;i<${pads.length};i++){float d=length(P[i].xy-p)+(n2-.5)*13.+(n3-.5)*3.;if(d>62.)continue;int z=int(P[i].z);float e=smoothstep(45.,32.,d);vec3 f=mix(K[3],K[5],.62)*(.86+n3*.22);
-if(z==1){float q=smoothstep(58.,34.,d);f=mix(vec3(.17,.125,.085),vec3(.31,.225,.15),n3)*1.05;
+if(z==1){float q=smoothstep(58.,34.,d);q=smoothstep(56.,40.,d);f=mix(vec3(.27,.205,.14),vec3(.43,.335,.235),n3*.6+n2*.5);
 #ifdef DESERT
 f=mix(vec3(.42,.28,.15),vec3(.55,.39,.22),n3);
 #endif
-e=q;wet=max(wet,q*smoothstep(.50,.58,n2+.04));}
-if(z==2){float q=smoothstep(60.,36.,d);f=mix(vec3(.17,.12,.10),vec3(.36,.24,.19),smoothstep(.35,.7,n2)+n3*.2);e=q*.92;}
+e=q;wet=max(wet,q*smoothstep(.60,.70,n2+.04));}
+if(z==2){float q=smoothstep(60.,36.,d);f=mix(vec3(.26,.175,.14),vec3(.50,.345,.265),smoothstep(.3,.7,n2)+n3*.2);e=q*.88;}
 if(z==3){f=mix(K[6],K[7],.55+n3*.4);e=smoothstep(52.,40.,d);}
 if(z==4){f=K[8]*(.60+n3*.12);e=smoothstep(60.,42.,d);wet=max(wet,e*(.32+.5*smoothstep(.5,.6,n2)));}
 c=mix(c,f,e);grass*=1.-e;H=mix(H,n4*.6+n3*.4,e);}
@@ -195,7 +204,7 @@ void main(){vec2 p=box.xy+vU*box.zw;float wet,gr,wt,g2;vec2 k=g;float a=texture(
 vec2 n=sl+vec2(h0-hx,h0-hz)*(1.-wet)*.5;vec3 N=normalize(vec3(n.x,1,n.y));float ao=clamp(.80+(h0-.5)*.3,0.,1.);
 // hollows between steep walls get less sky
 float ring=0.;for(int i=0;i<8;i++){float an=float(i)*.785;vec2 d=vec2(cos(an),sin(an));ring+=max(0.,texture(m,vU+d*26./box.zw).r-texture(m,vU).r-3.)*.6+max(0.,texture(m,vU+d*11./box.zw).r-texture(m,vU).r-1.5);}ao*=mix(1.,.55,clamp(ring/70.,0.,1.));
-o0=vec4(c*mix(1.,.6,wet),wet);o1=vec4(N.xz*.5+.5,gr,ao);}` });
+o0=vec4(c*mix(1.,.8,wet),wet);o1=vec4(N.xz*.5+.5,gr,ao);}` });
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const mesh = new T.Mesh(geo, mat), sc = new T.Scene(), cam = new T.PerspectiveCamera(), n = 8, was = gl.autoClear; mesh.frustumCulled = false; sc.add(mesh); rt.scissorTest = true; gl.autoClear = false; const mips = rt.textures.map(t => t.generateMipmaps);
     for (let i = 0; i < n; i++) { const a = floor(h * i / n), b = floor(h * (i + 1) / n); rt.textures.forEach((t, k) => t.generateMipmaps = i === n - 1 && mips[k]); rt.scissor.set(0, a, w, b - a); const t = gl.getRenderTarget(); gl.setRenderTarget(rt); gl.render(sc, cam); gl.setRenderTarget(t); yield (i + 1) / n; } gl.autoClear = was; mat.dispose(); geo.dispose(); }
   // ---------- the ground, in pieces ----------
@@ -206,9 +215,9 @@ o0=vec4(c*mix(1.,.6,wet),wet);o1=vec4(N.xz*.5+.5,gr,ao);}` });
     const mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: this.uni(), vertexShader: vs(0), fragmentShader: `${HEAD}${LIGHT}${LIN}uniform sampler2D tC,tN,map;uniform sampler2DArray uDet;uniform vec4 box;uniform float uSea;in vec3 vP;out vec4 o;void main(){vec2 u=(vP.xz-box.xy)/box.zw;vec4 c=texture(tC,u),n=texture(tN,u),mp=texture(map,u);vec3 a=lin(c.rgb);vec4 d=texture(uDet,vec3(vP.xz*.034,11)),d2=texture(uDet,vec3(vP.zx*.0071+.3,11));float calm=smoothstep(26.,17.,mp.g);
 vec2 f=(n.xy*2.-1.)*(1.-2.*mod(floor(u),2.));vec3 N=normalize(vec3(f.x,sqrt(max(.05,1.-dot(f,f))),f.y));float k=(.45+d.r*1.1)*(.62+d2.r*.76);
 ${steep ? `float st=smoothstep(.86,.66,N.y);if(st>0.){vec4 r=texture(uDet,vec3((vP.x+vP.z*.6)*.022,vP.y*.034,4)),r2=texture(uDet,vec3((vP.x-vP.z*.5)*.07,vP.y*.11,4));k=mix(k,(.30+r.r*.9)*(.45+r2.r*1.15)${L.shape === 'mesa' ? '*(.86+.22*sin(vP.y*1.5+r.r*5.))' : ''},st);N=normalize(N+vec3(r.g-r2.g,(r.g-.5)*.5,0.)*st*.5);}` : ''}
-a*=mix(k,.93+(d.r-.42)*.34,calm);float under=smoothstep(uSea+2.2,uSea-.2,vP.y)*step(mp.b,${this.sea ? '150.' : '-999.'});a*=1.-.42*under;float pud=smoothstep(.45,.62,c.a+uWet*(.34*(1.-n.b)*(1.-calm*.6)+(d2.r-.5)*.5-.1));float damp=max(max(pud,uWet*.75),under*.8);a*=1.-.4*damp;
+a*=mix(k,.93+(d.r-.42)*.34,calm);float under=smoothstep(uSea+2.2,uSea-.2,vP.y)*step(mp.b,${this.sea ? '150.' : '-999.'});a*=1.-.42*under;float pud=smoothstep(.45,.62,c.a+uWet*(.34*(1.-n.b)*(1.-calm*.6)+(d2.r-.5)*.5-.1));float damp=max(max(pud,uWet*.75),under*.8);a*=1.-.28*damp;
 vec3 M=N;if(pud>0.){vec2 q=vP.xz*.35;vec2 rp=vec2(0);if(uWet>.3){vec2 gq=vP.xz*.16;vec2 id=floor(gq),fr=fract(gq)-.5;float t=fract(uTime*1.3+hh(id)*7.);float r=length(fr);rp=fr/max(r,.01)*sin((r-t*.5)*50.)*smoothstep(.12,0.,abs(r-t*.5))*(1.-t)*.35;}M=normalize(mix(N,vec3((vn(q+uTime*.6)-.5)*.05+rp.x,1,(vn(q-uTime*.5)-.5)*.05+rp.y),pud));}
-float sh=shadowAt(vP,N);vec3 s=surface(vP,M,mix(a,${this.m.ice ? 'a*.8' : 'mix(a*.25,vec3(.035,.032,.028),.5)'},pud*.75),mix(n.a,1.,pud),mix(.04+damp*.45,.93,pud),0.,.12,sh);o=vec4(haze(s,vP),1);}` });
+float sh=shadowAt(vP,N);vec3 s=surface(vP,M,mix(a,${this.m.ice ? 'a*.8' : 'a*.55+uSky*.045'},pud*.75),mix(n.a,1.,pud),mix(.04+damp*.45,.93,pud),0.,.12,sh);o=vec4(haze(s,vP),1);}` });
     const shadow = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U }, vertexShader: vs(1), fragmentShader: 'precision highp float;out vec4 o;void main(){o=vec4(1);}', side: T.DoubleSide }); this.made.push(mat, shadow); this.tiles = [];
     const line = (a, b, lo, hi) => { const o = [a]; let x = a; while (x < b - .01) { const inn = x >= lo - .01 && x < hi, k = inn ? st : max(st, 26), e = x < lo ? min(lo, b) : x < hi ? min(hi, b) : b, n = max(1, Math.round((e - x) / k)); for (let i = 1; i <= n; i++) o.push(x + (e - x) * i / n); x = e; } return o; };
     for (let bj = 0; bj < B.b; bj++) for (let bi = 0; bi < B.a; bi++) { const xs = line(X0 + bi * B.w, X0 + (bi + 1) * B.w, -190, this.m.w + 190), zs = line(Z0 + bj * B.d, Z0 + (bj + 1) * B.d, -250, this.m.h + 130), nx = xs.length, nz = zs.length, p = new Float32Array(nx * nz * 3), ix = nx * nz > 65535 ? new Uint32Array((nx - 1) * (nz - 1) * 6) : new Uint16Array((nx - 1) * (nz - 1) * 6); let lo = 1e9, hi = -1e9; for (let j = 0, o = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const h = this.h(xs[i], zs[j]) - ((i === 0 || j === 0 || i === nx - 1 || j === nz - 1) && (xs[i] < -190 || xs[i] > this.m.w + 190 || zs[j] < -250 || zs[j] > this.m.h + 130) ? 0 : 0); p[o++] = xs[i]; p[o++] = h; p[o++] = zs[j]; lo = min(lo, h); hi = max(hi, h); }
