@@ -6,12 +6,21 @@ A World War One tower defense game for up to four friends, as a race or as co-op
 |---|---|
 | `maps.js` | The fifty maps, chapters and the special map rules |
 | `sim.js` | Rules: modes, towers, enemies, waves |
-| `draw.js` | All the art, drawn in code |
+| `draw.js` | The simple 2D map, and the small pictures in the menus |
+| `scene.js` | The 3D battle: loading, graphics setting, falling back to 2D |
+| `art/` | The 3D battle itself: land, figures, towers, effects, labels |
+| `lib/three.js` | The 3D library ([three.js](https://threejs.org), MIT) |
 | `main.js` | Input, menus, practice bots, the frame loop |
 | `style.css` | How the interface looks: type, colors, panels, every screen size |
 | `net.js` | Rooms: lobby, live boards, raids |
 | `coop.js` | Co-op: keeps one shared battle in step on every device |
 | `config.js` | Where online play connects |
+
+## Graphics
+
+Battles are drawn in 3D where the browser and the device can do it. The files in `art/` are loaded after the campaign screen is up, in the order listed in `index.html`; a new file needs one line there. The setting behind the picture button offers Automatic, High, Medium, Low and Simple 2D. Automatic measures real frame times and lowers the detail step by step. If 3D is missing, fails or stays too slow, the battle goes on in 2D. The rules in `sim.js` never depend on how a battle is drawn.
+
+`demo/` is a separate page that shows one staged battle.
 
 ## Online play
 
