@@ -7,12 +7,7 @@ const QUALITY = {
   medium: { name: 'Medium', ground: 2048, mesh: 8, leaves: .6, grass: 5000, shadow: 1536, msaa: 4, post: true, dpr: 1.15, lod: 1, puffs: 800, bump: 0, clouds: 1 },
   low: { name: 'Low', ground: 1536, mesh: 11, leaves: .4, grass: 2200, shadow: 1024, msaa: 0, post: false, dpr: .85, lod: 1, puffs: 420, bump: 0, clouds: 0 },
 };
-// ---------- times of day ----------
-const SKIES = {
-  day: { name: 'Clear day', sun: [-.56, .72, .40], sunC: [3.25, 2.8, 2.15], sky: [.42, .56, .78], gnd: [.27, .22, .16], haze: [.62, .72, .80, .7], expo: .66, glow: .045, sat: .98, warm: 1, cool: 1, night: .12, wet: 0, cloud: .34, wind: [1, .25], blur: 1 },
-  dusk: { name: 'Dusk', sun: [-.86, .36, .34], sunC: [3.5, 1.85, .98], sky: [.25, .31, .46], gnd: [.17, .13, .13], haze: [.72, .42, .36, .85], expo: .88, glow: .085, sat: .9, warm: 1, cool: 2, night: .85, wet: 0, cloud: .25, wind: [.7, .1], blur: 1 },
-  rain: { name: 'Rain', sun: [-.5, .8, .3], sunC: [.72, .82, .95], sky: [.47, .56, .66], gnd: [.19, .19, .19], haze: [.46, .52, .56, .95], expo: .92, glow: .07, sat: .9, warm: .35, cool: 1.5, night: .5, wet: 1, cloud: .3, wind: [2.1, .5], blur: 1 },
-};
+const SKIES = A.SKIES; // times of day: skies.js
 // ---------- who wears what ----------
 const FELD = '#5a6b86';
 const MEN = {
@@ -69,7 +64,7 @@ class View {
   debris() { if (this.land && this.b.c_dirt) this.bits = new A.Bits(this.land, Object.fromEntries(['dirt', 'wood', 'metal', 'brick', 'sod', 'case', 'wheel'].map(k => [k, this.b['c_' + k]]))); }
   towerBatch(kind, lv, br = 0) { const k = kind + 'T' + lv + (lv === 4 && br ? 'b' : ''); return this.b[k] || (this.b[k] = new Batch(this, A.tower(kind, lv, br).geo(1), 24)); }
   hqBatch(h) { const k = 'hq' + h; return this.b[k] || (this.b[k] = new Batch(this, A.hqModel(h).geo(1), 2)); }
-  setGrass() { const g = this.land.grassMesh; if (g) g.geometry.instanceCount = min(g.userData.n, this.q.grass); }
+  setGrass() { const g = this.land.grassMesh; if (g) { g.userData.most = min(1, this.q.grass / this.land.q.grass); this.land.key = ''; } }
   setShadow() { const n = this.q.shadow, make = () => { const d = new T.DepthTexture(n, n, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: d, depthBuffer: true, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); }; for (const s of [this.shadow, this.shade]) if (s) { s.depthTexture.dispose(); s.dispose(); } this.shadow = make(); this.shade = make(); this.box = null; U.uSh.value = this.shadow.depthTexture; U.uShPx.value = 1 / n; }
   quality(name) { if (!QUALITY[name]) return; const was = this.q, keep = { ground: was.ground, mesh: was.mesh, leaves: was.leaves }; this.q = { ...QUALITY[name], ...keep }; this.qName = name; if (!this.b.infantry0) this.q.lod = 1; if (was.shadow !== this.q.shadow) this.setShadow(); if (this.land) this.setGrass(); if (this.puffs) this.puffs.max = min(this.puffs.c.count, this.q.puffs); this.size(this.cw, this.ch); }
   // the picture's size in screen points. `scale` below 1 draws the battle in fewer pixels and stretches it; the canvas itself keeps its size, so changing it does not flicker
@@ -209,7 +204,7 @@ class View {
   lampPick() { const V = this.lampV || (this.lampV = Array.from({ length: 10 }, () => new Float64Array(8))); let n = 0; const take = (x, y, z, r, a, b, c) => { const k = a * r; if (!(k > 0) || !isFinite(x + y + z + k + b + c)) return; if (n === 10 && k <= V[9][7]) return; const q = V[n < 10 ? n++ : 9]; q[0] = x; q[1] = y; q[2] = z; q[3] = r; q[4] = a; q[5] = b; q[6] = c; q[7] = k; for (let i = n - 1; i > 0 && V[i][7] > V[i - 1][7]; i--) { const t = V[i]; V[i] = V[i - 1]; V[i - 1] = t; } };
     for (const l of this.lights) take(l[0], l[1], l[2], l[3], l[4], l[5], l[6]); for (const f of this.flashes) { const k = f.k * (1 - f.t / f.life); take(f.x, f.y, f.z, f.r, f.c[0] * k, f.c[1] * k, f.c[2] * k); }
     for (let i = 0; i < 10; i++) { const q = V[i]; if (i < n) { U.uLP.value[i].set(q[0], q[1], q[2], q[3]); U.uLC.value[i].set(q[4], q[5], q[6]); } else { U.uLP.value[i].set(0, -9999, 0, 1); U.uLC.value[i].set(0, 0, 0); } } }
-  draw() { if (!this.ready || !this.g) return; const gl = this.gl, c = this.sky; gl.info.reset(); if (this.known !== this.scene.children.length) this.sort(); this.place(); this.cast(); this.boneTex.needsUpdate = true; for (const k in this.b) { const b = this.b[k]; if (!b) continue; b.g.instanceCount = b.n; b.mesh.visible = b.n > 0; if (b.n) { b.a.clearUpdateRanges(); b.a.addUpdateRange(0, b.n * 4); b.a.needsUpdate = true; } }
+  draw() { if (!this.ready || !this.g) return; const gl = this.gl, c = this.sky; gl.info.reset(); if (this.known !== this.scene.children.length) this.sort(); this.place(); this.land.cull(this); this.cast(); if (this.land.cast) this.land.cast(this, this.g); this.boneTex.needsUpdate = true; for (const k in this.b) { const b = this.b[k]; if (!b) continue; b.g.instanceCount = b.n; b.mesh.visible = b.n > 0; if (b.n) { b.a.clearUpdateRanges(); b.a.addUpdateRange(0, b.n * 4); b.a.needsUpdate = true; } }
     const s = this.sun(); U.uSun.value.set(s[0], s[1], s[2]); U.uSunC.value.fromArray(c.sunC); U.uSky.value.fromArray(c.sky); U.uGnd.value.fromArray(c.gnd); U.uHaze.value.fromArray(c.haze); U.uHazeD.value.set(this.rig.d * 1.05, this.rig.d * 1.05 + 1500); U.uTime.value = (this.still ? this.time * .25 : this.time) % 3600; U.uWind.value.set(c.wind[0], c.wind[1]); U.uWet.value = c.wet; U.uNight.value = c.night; U.uCloud.value = this.q.clouds ? c.cloud : 0; U.uBump.value = this.q.bump; this.lampPick();
     this.puffs.draw(this.eye); this.streaks.draw(); this.marks.draw(); this.rain.mesh.visible = c.wet > .05; this.rain.m.uniforms.k.value = c.wet; this.rain.m.uniforms.c.value.set(this.rig.x, 0, this.rig.z + 30, this.rig.d * .8);
     this.drawShadows();
@@ -221,5 +216,5 @@ const skyFor = m => { const L = typeof lookOf === 'function' ? lookOf(m) : {}; r
 const tw0 = t => t.kind === 'dugout' ? (t.post && t.post.x < t.x ? 2.2 : .95) : 0;
 const GROW = { mg: 1.34, gun: 1.14, flak: 1.24, flame: 1.28 };
 const land_ = (v, t) => v.land.h(t.x, t.y) - .6, setTimeout0 = f => f(), new_ = c => (parseInt([c[0], c[1], c[2]].map(v => Math.round(Math.pow(v, .8) * 255).toString(16).padStart(2, '0')).join(''), 16));
-Object.assign(ART, { View, FOV, QUALITY, SKIES, MEN, ALT });
+Object.assign(ART, { View, Batch, FOV, QUALITY, MEN, ALT });
 })();
