@@ -8,15 +8,27 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Forum&display=swap">
 <link rel="stylesheet" href="style.css">
+<!-- the 3D battle: loaded by scene.js in this order, after the campaign screen is up -->
+<link class="art" rel="prefetch" as="script" href="lib/three.js">
+<link class="art" rel="prefetch" as="script" href="art/kit.js">
+<link class="art" rel="prefetch" as="script" href="art/shade.js">
+<link class="art" rel="prefetch" as="script" href="art/land.js">
+<link class="art" rel="prefetch" as="script" href="art/men.js">
+<link class="art" rel="prefetch" as="script" href="art/machines.js">
+<link class="art" rel="prefetch" as="script" href="art/towers.js">
+<link class="art" rel="prefetch" as="script" href="art/fx.js">
+<link class="art" rel="prefetch" as="script" href="art/view.js">
+<link class="art" rel="prefetch" as="script" href="art/over.js">
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="m1" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.2" fill="var(--mf,#a5752a)" stroke="var(--ms,#5a3f14)"/><path d="M8 3l1.4 3.3 3.600.3-2.700 2.300.8 3.500L8 10.500l-3.100 1.900.8-3.500L3 6.600l3.600-.3z" fill="var(--mi,#fff3d0)"/></symbol><symbol id="m0" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-dasharray="2 1.6"/></symbol></svg>
 <canvas id="land" aria-hidden="true"></canvas><canvas id="board" tabindex="0" aria-label="Battlefield. Arrow keys move between building places, Enter opens the building ring, number keys choose from it. Plus and minus zoom, zero shows the whole map."></canvas>
+<div id="veil" hidden role="status"><div><p>Battlefield</p><h2 id="veilName"></h2><i><u id="veilBar"></u></i><p id="veilStep"></p><button id="veilSkip" hidden>Play in simple 2D until it is ready</button></div></div>
 <div id="app">
 <header id="top">
 <div id="stats"><div class="life" aria-label="Your lives"><canvas data-i="heart" width="64" height="64"></canvas><b class="num" id="hLives">10 / 10</b><i class="hp"><u id="hBar"></u></i></div>
 <span class="stat" title="Gold"><canvas data-i="coin" width="64" height="64"></canvas><b class="num" id="hGold">0</b></span><span class="stat" title="Wave"><canvas data-i="skull" width="64" height="64"></canvas><b class="num" id="hWave">Wave 0</b></span><span class="stat" id="hClock" hidden title="Time"><canvas data-i="clock" width="64" height="64"></canvas><b class="num" id="hTime">0:00</b></span></div>
 <p id="place"></p>
-<div id="tools"><button class="t" id="bLook" aria-pressed="false"><canvas data-i="look" width="80" height="80"></canvas></button><button class="t" id="bPause" aria-label="Pause" title="Pause" aria-pressed="false"><canvas data-i="pause" width="80" height="80"></canvas></button><button class="t" id="bSound" aria-label="Sound" title="Sound" aria-pressed="false"><canvas data-i="mute" width="80" height="80"></canvas></button><button class="t" id="bFoes" aria-label="Enemy guide" title="Enemy guide"><canvas data-i="foes" width="80" height="80"></canvas></button><button class="t" id="bNew" aria-label="Campaign map" title="Campaign map"><canvas data-i="menu" width="80" height="80"></canvas></button></div></header>
+<div id="tools"><button class="t" id="bLook" aria-pressed="false"><canvas data-i="look" width="80" height="80"></canvas></button><button class="t" id="bPause" aria-label="Pause" title="Pause" aria-pressed="false"><canvas data-i="pause" width="80" height="80"></canvas></button><button class="t" id="bSound" aria-label="Sound" title="Sound" aria-pressed="false"><canvas data-i="mute" width="80" height="80"></canvas></button><button class="t gfx" id="bGfx" aria-label="Graphics" title="Graphics" aria-haspopup="true" aria-expanded="false"><canvas data-i="gfx" width="80" height="80"></canvas></button><button class="t" id="bFoes" aria-label="Enemy guide" title="Enemy guide"><canvas data-i="foes" width="80" height="80"></canvas></button><button class="t" id="bNew" aria-label="Campaign map" title="Campaign map"><canvas data-i="menu" width="80" height="80"></canvas></button></div></header>
 <main id="mid"><div id="stage"><div id="ring"></div><div id="plate" hidden></div><div id="notes"><div id="watchbar" class="panel" hidden><span id="watchT"></span><button id="watchRaid">Raid 40</button><button id="unwatch">Back to my board</button></div><div id="boss" hidden><b></b><i class="hp"><u></u></i></div><div id="tip" role="status"></div></div><div id="count" aria-live="assertive" hidden></div></div></main>
 <aside id="side" aria-label="Players"><div id="race"></div></aside>
 <div id="bot"><div id="pow"><button class="k" id="sRain"><canvas data-i="rain" width="128" height="128"></canvas><i class="cd"></i><span>Artillery</span></button><button class="k" id="sHelp"><canvas data-i="help" width="128" height="128"></canvas><i class="cd"></i><span>Reinforce</span></button><button class="k" id="sBlow" hidden><canvas data-i="blow" width="128" height="128"></canvas><i class="cd"></i><span></span></button></div>
@@ -24,20 +36,20 @@
 </div>
 
 <div id="setup">
-<header id="head"><h1>Бумажные башни</h1><nav id="chNav" aria-label="Chapters"></nav><div class="row"><button id="setFriends">Play with friends</button><button class="t" id="bFoes2" aria-label="Enemy guide" title="Enemy guide"><canvas data-i="foes" width="80" height="80"></canvas></button></div></header>
+<header id="head"><h1>Бумажные башни</h1><nav id="chNav" aria-label="Chapters"></nav><div class="row"><button id="setFriends">Play with friends</button><button class="t gfx" id="bGfx2" aria-label="Graphics" title="Graphics" aria-haspopup="true" aria-expanded="false"><canvas data-i="gfx" width="80" height="80"></canvas></button><button class="t" id="bFoes2" aria-label="Enemy guide" title="Enemy guide"><canvas data-i="foes" width="80" height="80"></canvas></button></div></header>
 <section id="chart" aria-label="Campaign map"><canvas id="paper" aria-hidden="true"></canvas><div id="plateT"><button class="t ink" id="chPrev" aria-label="Previous chapter"><svg viewBox="0 0 20 20"><path d="M12.500 3.500 6 10l6.500 6.500"/></svg></button><div><h2 id="chName"></h2><p id="chSub"></p></div><button class="t ink" id="chNext" aria-label="Next chapter"><svg viewBox="0 0 20 20"><path d="m7.500 3.500 6.500 6.500-6.500 6.500"/></svg></button></div><div id="oMap"></div></section>
 <aside id="brief" class="panel"><h2 id="setT" hidden></h2><p id="setP" hidden></p>
 <div id="lobby" hidden><p id="roomNote" role="status"></p><p id="roomLocal"></p><div id="roomBox"><ul id="roomList"></ul><div class="join"><label for="roomName">Your name</label><input id="roomName" maxlength="14" autocomplete="nickname" placeholder="Type a name"><button id="roomCopy">Copy invite link</button><input id="roomLink" readonly hidden aria-label="Invite link"></div></div><p id="roomPick"></p></div>
 <div id="battle"><canvas id="mapPic" width="640" height="374" aria-hidden="true"></canvas><p class="eye"><span id="mapNo"></span><span id="mapHard"></span></p><h2 id="mapName"></h2><p id="mapNote"></p><p id="mapGoal"></p><dl id="mapBest"></dl></div>
 <div id="choose"><div id="oTeam"><button data-co="0" title="Everyone gets their own map. Get furthest.">Race</button><button data-co="1" title="Defend one map together. Shared lives, your own gold.">Co-op</button></div><div class="fields"><button class="field" id="fMode" aria-haspopup="true" aria-expanded="false"><small>Mode</small><b></b></button><button class="field" id="fDiff" aria-haspopup="true" aria-expanded="false"><small>Difficulty</small><b></b></button></div></div>
 <div class="foot"><button id="roomLeave" hidden>Leave room</button><button id="roomNew" hidden>New race</button><button id="setX" hidden>Back to battle</button><button class="go" id="setGo">Begin battle</button></div></aside>
-<div id="menu" class="panel" role="group" hidden></div>
 </div>
+<div id="menu" class="panel" role="group" hidden></div>
 
 <div class="sheet" id="end" hidden role="dialog" aria-modal="true" aria-labelledby="endT"><div class="panel"><p class="eye" id="endE"></p><h2 id="endT"></h2><div id="endM"></div><p id="endP"></p><dl id="endS"></dl><div class="foot"><button id="endMap">Campaign map</button><button id="endAgain">Play again</button><button class="go" id="endGo">Next battle</button></div></div></div>
 
 <div class="sheet" id="foeS" hidden role="dialog" aria-modal="true" aria-labelledby="foeT"><div class="panel"><header><h2 id="foeT">Know your enemy</h2><div id="foeTabs"><button data-tab="foes" aria-pressed="true">Enemies</button><button data-tab="ground" aria-pressed="false">Ground</button></div><button class="t" data-shut aria-label="Close" title="Close"><canvas data-i="close" width="80" height="80"></canvas></button></header>
 <div id="foeBody"><div id="foes"></div><article id="foeCard"></article></div><div id="grounds" hidden></div>
 <footer><button class="t" id="foePrev" aria-label="Previous page"><canvas data-i="prev" width="80" height="80"></canvas></button><span id="foePage"></span><button class="t" id="foeNext" aria-label="Next page"><canvas data-i="next" width="80" height="80"></canvas></button></footer></div></div>
-<script src="config.js"></script><script src="maps.js"></script><script src="sim.js"></script><script src="draw.js"></script><script src="coop.js"></script><script src="net.js"></script><script src="main.js"></script>
+<script src="config.js"></script><script src="maps.js"></script><script src="sim.js"></script><script src="draw.js"></script><script src="coop.js"></script><script src="net.js"></script><script src="scene.js"></script><script src="main.js"></script>
 </body></html>
