@@ -239,7 +239,7 @@ function menu(k) { // the list behind Mode and Difficulty
 $('fMode').onclick = () => menu($('menu').hidden || $('menu').dataset.k !== 'mode' ? 'mode' : null); $('fDiff').onclick = () => menu($('menu').hidden || $('menu').dataset.k !== 'diff' ? 'diff' : null);
 $('menu').onkeydown = e => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const a = [...$('menu').children]; a[(a.indexOf(document.activeElement) + d + a.length) % a.length].focus(); } };
 addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,.field')) menu(null); });
-const shutAll = () => { $('setup').hidden = $('end').hidden = true; menu(null); };
+const shutAll = () => { $('setup').hidden = $('end').hidden = true; menu(null); board.focus({ preventScroll: true }); };
 function setup() { close(); drop(); $('end').hidden = true; if ($('setup').hidden) chap = null; $('setup').hidden = false; sheet(); }
 function sheet() { // the campaign screen, from the current state
   if ($('setup').hidden) return; $('setup').classList.toggle('room', !!room); $('lobby').hidden = !room; $('setFriends').hidden = !!room; $('oTeam').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!pick.co === (b.dataset.co === '1'))); brief(); if (room) lobby(); else {

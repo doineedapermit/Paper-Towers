@@ -7,6 +7,7 @@ A World War One tower defense game for up to four friends, as a race or as co-op
 | `sim.js` | Rules: maps, modes, towers, enemies, waves |
 | `draw.js` | All the art, drawn in code |
 | `main.js` | Input, menus, practice bots, the frame loop |
+| `style.css` | How the interface looks: type, colors, panels, every screen size |
 | `net.js` | Rooms: lobby, live boards, raids |
 | `coop.js` | Co-op: keeps one shared battle in step on every device |
 | `config.js` | Where online play connects |

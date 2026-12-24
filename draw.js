@@ -223,7 +223,7 @@ function hqShape() {
 }
 function drawHQ(c, m, lives, t, hit) { const [x, y] = m.hq; c.save(); c.translate(x + (hit ? Math.sin(t * 70) * 3 : 0), y); O(c, 8, 16, 58, 20, SH); sprite(c, 'hq', [-64, -116, 130, 150], () => put(0, 0, .6, 0, hqShape)); const f = Math.sin(t * 3) * 2; P(c, [-1.5, -113, 12, -117 + f * .4, 26, -111 + f, 20, -104 + f, 25, -96 + f, 12, -100 + f * .4, -1.5, -95], INK); P(c, [.6, -110.5, 12, -114 + f * .4, 21.5, -109.5 + f, 17, -104 + f, 20.5, -99 + f, 12, -102.6 + f * .4, .6, -98], '#d8352c'); c.restore(); }
 function health(c, x, y, w, k, label) { // the big bar: headquarters and bosses
-  const z = far(.95, 2); c.save(); c.translate(x, y + 20); c.scale(z, z); c.translate(-x, -y - 20); k = Math.max(0, k); plate(c, x - w / 2 - 5, y - 4, w + 10, 24); c.fillStyle = '#3a2420'; c.fillRect(x - w / 2, y + 1, w, 14); if (k) { c.fillStyle = dk(hpTone(k), .18); c.fillRect(x - w / 2, y + 1, w * k, 14); c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x - w / 2, y + 1, w * k, 4); }
+  const z = far(.95, 1.5); c.save(); c.translate(x, y + 20); c.scale(z, z); c.translate(-x, -y - 20); k = Math.max(0, k); plate(c, x - w / 2 - 5, y - 4, w + 10, 24); c.fillStyle = '#3a2420'; c.fillRect(x - w / 2, y + 1, w, 14); if (k) { c.fillStyle = dk(hpTone(k), .18); c.fillRect(x - w / 2, y + 1, w * k, 14); c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x - w / 2, y + 1, w * k, 4); }
   c.font = '16px ' + FONT; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(16,24,32,.85)'; c.strokeText(label, x, y + 13.5); c.fillStyle = '#fffaf0'; c.fillText(label, x, y + 13.5); c.restore();
 }
 
