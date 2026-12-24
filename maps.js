@@ -284,19 +284,19 @@ const padShut = (g, pad) => lost(g, pad) ? 'This ledge has fallen away' : g.towe
 const trickOf = g => { const b = M(g).blow; return b ? { ...b, left: g.cd.blow || 0, done: !!g.fixed } : null; };
 const sight = (g, t) => (M(g).dark && !t.lit ? .82 : 1) * (g.storm ? .8 : 1) * (g.sand && (t.x < M(g).w / 2) === (g.sand === 1) ? .65 : 1);
 const paceOf = (g, f) => { const m = M(g); if (!m.mire && !m.ice || FOES[f.type].fly) return 1; return FOES[f.type].wheels && rough(m.mire, f.x, f.y) ? .5 : rough(m.ice, f.x, f.y) ? 1.5 : 1; };
-const barred = (g, f, go) => g.blown > 0 && !!f.road.spans && f.road.spans.some(z => f.d < z[0] && f.d + go >= z[0] - 6);
+const barred = (g, f, go) => g.blown > 0 && !FOES[f.type].fly && !!f.road.spans && f.road.spans.some(z => f.d < z[0] && f.d + go >= z[0] - 6);
 const beamAt = g => g.time * Math.PI * 2 / M(g).beam.turn;
 function mapState(m) { return { ...(m.village ? { homes: m.village.at.map(() => m.village.n), burnt: m.village.at.map(() => 0) } : {}), ...(m.mines ? { mines: m.mineAt.map(() => 1) } : {}), ...(m.siege ? { gunT: 16, mark: null } : {}), ...(m.crates ? { drop: null, crate: null } : {}) }; }
 function pull(g) { // the map's own button
   const m = M(g), b = m.blow; if (!b || g.fixed || g.gold < b.cost) return false; g.gold -= b.cost; g.cd.blow = b.cd;
-  const hit = g.foes.filter(f => f.hp > 0 && f.road.spans && !f.under && f.road.spans.some(z => f.d > z[0] - 10 && f.d < z[1] + 10));
+  const hit = g.foes.filter(f => f.hp > 0 && !FOES[f.type].fly && f.road.spans && !f.under && f.road.spans.some(z => f.d > z[0] - 10 && f.d < z[1] + 10));
   if (b.k === 'mines') { g.mines = g.mines.map(() => 1); g.ev.push('build'); return true; } if (b.k === 'relic') { g.fixed = true; g.relT = 1; g.ev.push('up'); say(g, 'The great gun is ready to fire'); return true; }
   if (b.k === 'dam') { g.flood = 2.2; for (const f of hit) { const B = FOES[f.type].boss; f.d = Math.max(0, f.d - (B ? 60 : 210)); f.held = null; hurt(g, f, f.max * (B ? .05 : .3), 1); } }
   else { g.blown = 6; for (const f of hit) hurt(g, f, FOES[f.type].boss ? f.max * .25 : f.max * 9, 1); }
   for (const p of m.paths) for (const z of p.spans) for (let d = z[0] + 20; d < z[1]; d += 46) { const q = pointAt(p, d); g.fx.push({ k: b.k === 'dam' ? 'wave' : 'blast', x: q.x, y: q.y, r: 50, t: .8 }); } g.ev.push('boom'); return true;
 }
 function waveOf(g, n) { // what comes in wave n here, with the set-piece boss on the last campaign wave
-  const m = M(g), list = makeWave(n, m.stars); if (m.boss && MODES[g.mode].campaign && n === m.goal && !list.some(q => q.type === m.boss)) { list.push({ t: list.length ? list[list.length - 1].t * .5 : 0, type: m.boss, p: 0 }); list.sort((a, b) => a.t - b.t); } return list;
+  const m = M(g), list = makeWave(n, m.stars, m.no); /* the number gives every map its own line-up */ if (m.boss && MODES[g.mode].campaign && n === m.goal && !list.some(q => q.type === m.boss)) { list.push({ t: list.length ? list[list.length - 1].t * .5 : 0, type: m.boss, p: 0 }); list.sort((a, b) => a.t - b.t); } return list;
 }
 function waveRules(g) { // when a wave starts
   const m = M(g), n = g.wave, third = n % 3 === 0;

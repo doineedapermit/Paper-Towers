@@ -92,7 +92,7 @@ function aim(k) { if (ended(g) || counting() || g.cd[k] > 0) return; setWatch(nu
 $('sRain').onclick = () => aim('rain'); $('sHelp').onclick = () => aim('help'); $('sBlow').onclick = () => { if (act('x', 'blow', 0, 0) && !team) tip('Bridges blown! Nothing crosses for 6 seconds.'); };
 function send() { if (room && myRace && ended(g)) return again(); if (ended(g) || counting() || g.queue.length) return; if (team) return void team.ask(['w']); const b = callWave(g); if (b) tip(`Sent early: +${b} gold`); } $('bWave').onclick = send;
 $('bFoes').onclick = () => { $('foeS').hidden = false; if (!$('foes').firstChild) foeGuide(); }; document.querySelectorAll('[data-shut]').forEach(b => b.onclick = () => { b.closest('.sheet').hidden = true; });
-function foeIcon(cv, type) { const F = FOES[type], z = { landship: .34, airship: .36, train: .4, bomber: .6, tank: .72, plane: .85, cavalry: .85 }[type] || (F.wheels ? .85 : 1.02); cv.width = 128; cv.height = 116; const c = cv.getContext('2d'); c.scale(2 * z, 2 * z); drawFoe(c, { type, x: 32 / z + (type === 'train' ? 16 : type === 'bomber' || type === 'plane' ? 6 : 0), y: (F.fly ? 34 : type === 'cavalry' ? 46 : 43) / z, a: 0, id: 0, d: 0, hp: 1, max: 1, flash: 0, burnT: 0 }, 0, true); }
+function foeIcon(cv, type) { cv.width = 128; cv.height = 116; drawFoeIcon(cv.getContext('2d'), type, 128, 116); }
 function foeGuide() { $('foes').innerHTML = Object.entries(FOES).map(([k, F]) => `<div><canvas data-f="${k}"></canvas><span><b>${F.name}</b><i>${(F.cost || 1) >= LIVES ? 'Costs every life' : `Costs ${F.cost || 1} ${(F.cost || 1) > 1 ? 'lives' : 'life'}`}.</i> ${F.note}</span></div>`).join(''); $('foes').querySelectorAll('canvas').forEach(c => foeIcon(c, c.dataset.f)); $('grounds').innerHTML = ['high', 'mud', 'front'].map(k => `<b>${GROUND[k].name}:</b> ${GROUND[k].hint}.`).join(' '); }
 
 // ---------- setup ----------
@@ -259,7 +259,7 @@ function race() {
 let intelKey = '';
 function intel() {
   const now = g.queue.length > 0 || (g.foes.length > 0 && g.next == null), n = now ? g.wave : g.wave + 1, k = [g.map, n, now].join(); if (k === intelKey) return; intelKey = k; const goal = MODES[g.mode].goal; if (goal && n > goal) { $('intel').textContent = 'Last wave. Clear the road to win.'; return; }
-  const c = {}; makeWave(n, MAPS[g.map].stars).forEach(q => c[q.type] = (c[q.type] || 0) + 1);
+  const c = {}; waveOf(g, n).forEach(q => c[q.type] = (c[q.type] || 0) + 1);
   $('intel').innerHTML = `<b>${now ? 'Attacking' : 'Next'}</b>` + Object.entries(c).map(([t, m]) => `<span title="${FOES[t].name}: ${FOES[t].note}"><canvas data-f="${t}"></canvas>${m} <s>${FOES[t].name}</s><em>-${FOES[t].cost || 1}♥</em></span>`).join(''); $('intel').querySelectorAll('canvas').forEach(cv => foeIcon(cv, cv.dataset.f));
   if (now) { const nw = Object.keys(c).filter(t => t !== 'infantry' && !seen.has(t)); Object.keys(c).forEach(t => seen.add(t)); if (nw.length) tip(`New enemy: ${FOES[nw[0]].name}. ${FOES[nw[0]].note}`, 5); else if (g.storm) tip('Blizzard! Towers see 20% less this wave.', 4); else if (g.gas) tip('Gas! Soldiers choke, and towers off high ground hit 30% weaker.', 4); else if (n === 1 && MAPS[g.map].elite) tip(MAPS[g.map].note + '.', 6); }
 }
