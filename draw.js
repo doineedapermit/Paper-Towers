@@ -236,6 +236,7 @@ function drawGame(c, px, g, ui, t) {
   for (const o of g.towers) list.push([o.y + 6, () => drawTower(c, o.x, o.y, o.kind, o.lv, o.br, t, { aim: o.aim, kick: o.kick, on: o.on, stun: o.stun, pop: Math.max(0, .25 - (g.time - o.born)) })]);
   for (const f of g.foes) list.push([f.y + (FOES[f.type].fly ? 900 : 0), () => { c.globalAlpha = Math.min(1, Math.max(0, f.d / 34)); drawFoe(c, f, g.time); c.globalAlpha = 1; }]); for (const u of g.units) list.push([u.y, () => drawUnit(c, u, g.time)]);
   list.push([m.hq[1], () => drawHQ(c, m, null, t, g.fx.some(f => f.k === 'leak'))]); list.sort((a, b) => a[0] - b[0]).forEach(l => l[1]());
+  if (ui.own) for (const o of g.towers) if (o.owner) { const x = o.x - 30, y = o.y + 16; S(c, x, y, x, y - 24, 4.6, INK); S(c, x, y, x, y - 24, 2.2, WOOD); P(c, [x - 1.5, y - 27, x + 18, y - 19, x - 1.5, y - 10], INK); P(c, [x + .8, y - 23.4, x + 13, y - 18.8, x + .8, y - 13.4], ui.own[o.owner] || '#9a9488'); }
   for (const o of g.towers) { drawRank(c, o); if (!ui.sel && ui.hover != null && ui.hover === o.pad) drawTag(c, o); }
   for (const o of g.shots) { O(c, o.sx + (o.tx - o.sx) * o.t, o.sy + (o.ty - o.sy) * o.t + 6, 5, 3, SH); O(c, o.x, o.y, 7, 7, EDGE); O(c, o.x, o.y, 5, 5, '#3a2c30'); }
   for (const r of g.rain) { const k = Math.max(0, (r.t - g.time) / .5); if (k < 1) { const x = r.x + k * 90, y = r.y - k * 330; S(c, x + 5, y - 20, x, y, 10, EDGE); S(c, x + 5, y - 20, x, y, 6.5, '#3a2c30'); } }

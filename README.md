@@ -1,6 +1,6 @@
 # Бумажные башни (Paper Towers)
 
-A World War One tower defense race for up to four friends. Plain HTML, CSS and JavaScript with no build step, so Vercel can serve the folder as it is.
+A World War One tower defense game for up to four friends, as a race or as co-op on one map. Plain HTML, CSS and JavaScript with no build step, so Vercel can serve the folder as it is.
 
 | File | What it does |
 |---|---|
@@ -8,6 +8,7 @@ A World War One tower defense race for up to four friends. Plain HTML, CSS and J
 | `draw.js` | All the art, drawn in code |
 | `main.js` | Input, menus, practice bots, the frame loop |
 | `net.js` | Rooms: lobby, live boards, raids |
+| `coop.js` | Co-op: keeps one shared battle in step on every device |
 | `config.js` | Where online play connects |
 
 ## Online play

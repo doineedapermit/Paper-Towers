@@ -14,8 +14,8 @@ const num = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
 const isId = s => typeof s === 'string' && /^[A-Z0-9]{4,12}$/.test(s);
 const cleanCode = s => { s = String(s || '').toUpperCase(); return /^[A-Z0-9]{6,10}$/.test(s) ? s : null; };
 const cleanName = s => typeof s !== 'string' ? '' : [...s.slice(0, 200).replace(/\s+/g, ' ').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim()].slice(0, NAME).join('').trim();
-const cleanPick = p => Array.isArray(p) && int(p[0], 0, MAPS.length - 1) && has(MODES, p[1]) && has(DIFFS, p[2]) ? { map: p[0], mode: p[1], diff: p[2] } : null;
-const packPick = p => [p.map, p.mode, p.diff];
+const cleanPick = p => Array.isArray(p) && int(p[0], 0, MAPS.length - 1) && has(MODES, p[1]) && has(DIFFS, p[2]) ? { map: p[0], mode: p[1], diff: p[2], co: p[3] === 1 } : null;
+const packPick = p => [p.map, p.mode, p.diff, p.co ? 1 : 0];
 function cleanRoom(r) {
   if (!isObj(r) || !int(r.t, 1, 1e6) || !Array.isArray(r.s) || !r.s.length || r.s.length > MAX) return null;
   const pick = cleanPick(r.p), seats = [], ids = new Set(); if (!pick || (r.ph !== 'l' && r.ph !== 'r') || (r.ph === 'r' && !isId(r.r))) return null;
@@ -68,13 +68,15 @@ const loadLib = () => lib = lib || new Promise((ok, no) => {
 }).catch(() => { lib = null; throw new Error('no library'); });
 function viaSupabase(code, on) { // public broadcast only: no presence, no tables, no accounts
   let ch = null, db = null, up = false, shut = false;
+  const live = () => navigator.onLine !== false && db.realtime.isConnected() && ch.state === 'joined'; // the library is slow to say when a line drops
+  const watch = setInterval(() => { if (shut || !ch) return; if (up && !live()) { up = false; on.lost(); } else if (!up && was && live()) { up = true; on.open(); } }, 1000); let was = false;
   loadLib().then(S => {
     if (shut) return; db = S.createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'paper-towers' } });
     ch = db.channel(PREFIX + code, { config: { private: false, broadcast: { self: false, ack: false } } });
     ch.on('broadcast', { event: 'm' }, e => on.message(e && e.payload))
-      .subscribe(s => { if (shut) return; if (s === 'SUBSCRIBED') { up = true; on.open(); } else { up = false; on.lost(); } }); // it keeps retrying by itself
+      .subscribe(s => { if (shut) return; if (s === 'SUBSCRIBED') { was = true; if (!up) { up = true; on.open(); } } else { up = false; on.lost(); } }); // it keeps retrying by itself
   }).catch(() => { if (!shut) on.fail(); });
-  return { send: m => { if (up) ch.send({ type: 'broadcast', event: 'm', payload: m }); }, close: () => { shut = true; up = false; setTimeout(() => { try { if (db) { db.removeAllChannels(); db.realtime.disconnect(); } } catch {} }, 150); } };
+  return { send: m => { if (up) ch.send({ type: 'broadcast', event: 'm', payload: m }); }, close: () => { shut = true; up = false; clearInterval(watch); setTimeout(() => { try { if (db) { db.removeAllChannels(); db.realtime.disconnect(); } } catch {} }, 150); } };
 }
 // Only a public key may be used in a page.
 const cfg = (() => {
@@ -89,8 +91,8 @@ const kind = (() => { if (!/^https?:/.test(location.href)) return null; if (cfg.
 // One player is the host. The host's updates carry the room: seats, chosen battle, lobby or race. If the host goes, the
 // first player still connected in seat order takes over with a higher term. Highest term wins, then lowest id.
 class Room {
-  constructor(code, o) { // o: name, id, pick, create, back (what we remember from before a reload), snap(race), onChange, onRaid(name), onNewId(id)
-    Object.assign(this, { code, id: isId(o.id) ? o.id : rand(8), q: rand(6), name: cleanName(o.name), snap: o.snap, onChange: o.onChange, onRaid: o.onRaid, onNewId: o.onNewId, making: !!o.create, back: o.back || null, pick: { ...o.pick }, status: 'connecting', sent: 0, lastTick: now(), openAt: 0 }); this.blank();
+  constructor(code, o) { // o: name, id, pick, create, back (what we remember from before a reload), snap(race), onChange, onRaid(name), onCo(message), onNewId(id)
+    Object.assign(this, { code, id: isId(o.id) ? o.id : rand(8), q: rand(6), name: cleanName(o.name), snap: o.snap, onChange: o.onChange, onRaid: o.onRaid, onCo: o.onCo, onNewId: o.onNewId, making: !!o.create, back: o.back || null, pick: { ...o.pick }, status: 'connecting', sent: 0, lastTick: now(), openAt: 0 }); this.blank();
     this.link = (kind === 'online' ? viaSupabase : viaTabs)(code, { open: () => this.opened(), lost: () => { const s = this.status; this.status = s === 'in' ? 'lost' : s === 'joining' ? 'connecting' : s; if (s !== this.status) this.onChange(); }, fail: () => { this.status = 'failed'; this.onChange(); }, message: m => this.hear(m) });
     this.timer = setInterval(() => this.tick(), 400);
   }
@@ -128,7 +130,7 @@ class Room {
   }
   tick() {
     const t = now(); if (t - this.lastTick > 3000) this.grace(); this.lastTick = t; // we were asleep, not them
-    const wait = this.status === 'joining' ? 800 : this.phase === 'race' ? RACE_BEAT : LOBBY_BEAT; if (t - this.sent >= wait - 150) this.beat();
+    const wait = this.status === 'joining' ? 800 : this.phase === 'race' && !this.pick.co ? RACE_BEAT : LOBBY_BEAT; if (t - this.sent >= wait - 150) this.beat();
     if (this.status === 'joining' && t - this.openAt > (kind === 'online' ? 4000 : 2500)) this.claim(); this.check();
   }
 
@@ -159,6 +161,7 @@ class Room {
     if (m.k === 'u') this.hearUpdate(m);
     else if (m.k === 'bye' && p && (!p.q || p.q === m.q)) {
       p.last = -1e9; p.byeAt = now(); if (m.out === 1) { this.seats = this.seats.filter(s => s.id !== m.id); this.peers.delete(m.id); if (this.isHost) this.beat(); } this.check(); this.onChange();
+    } else if ((m.k === 'cot' || m.k === 'coc' || m.k === 'coq' || m.k === 'cos') && p && this.pick.co && this.race && m.r === this.race) { p.last = now(); this.onCo(m); // co-op: see coop.js
     } else if (m.k === 'raid' && p && m.to === this.id && this.race && m.r === this.race && now() - (p.raidAt ?? -1e9) > 500) { p.raidAt = now(); const s = this.players().find(s => s.id === m.id); if (s) this.onRaid(s.name); }
   }
   hearUpdate(m) {
