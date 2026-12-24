@@ -10,6 +10,7 @@ const keep = () => store.set('pf-pick', { id: MAPS[pick.map].id, mode: pick.mode
 let bests = store.get('pf-best') || {}, g = newGame(pick.map, pick.mode, pick.diff), me = { best: 0, time: null, runs: 1 }, paused = false, auto = store.get('pf-auto') !== false, sound = false, tipT = 0, seen = new Set();
 const ui = { pad: null, sel: null, hover: null, spell: null, mouse: null, r: 0, rally: null, tags: true }; let watch = null;
 const ses = { get() { try { return JSON.parse(sessionStorage.getItem('pf-room')); } catch { return null; } }, set(v) { try { v ? sessionStorage.setItem('pf-room', JSON.stringify(v)) : sessionStorage.removeItem('pf-room'); } catch {} } };
+let crew = null, turns = null; // taking turns on one device. crew: the names while a match is being set up, turns: the match itself
 let team = null; // co-op: the shared battle, see coop.js
 let room = null, myRace = null, saved = null; // room: the online room, if any. myRace: the race our game belongs to.
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -187,18 +188,18 @@ addEventListener('keydown', e => {
 
 // ---------- buttons ----------
 const press = (id, v) => $(id).setAttribute('aria-pressed', v);
-const NOPAUSE = 'No pausing in a room. Everyone plays at the same time.', NOAUTO = 'Always on in a room, so everyone gets waves on the same schedule.';
+const TURNAUTO = 'When you take turns, you send your own wave.', NOPAUSE = 'No pausing in a room. Everyone plays at the same time.', NOAUTO = 'Always on in a room, so everyone gets waves on the same schedule.';
 $('bPause').onclick = () => { if (room) return tip(NOPAUSE); paused = !paused; press('bPause', paused); icon($('bPause').firstChild, paused ? 'play' : 'pause'); $('bPause').title = paused ? 'Resume' : 'Pause'; $('bPause').setAttribute('aria-label', $('bPause').title); if (paused) tip('Paused', 1e9); else if (tipT > 1e6) tip(''); };
-$('bAuto').onclick = () => { if (room) return tip(NOAUTO, 4); auto = !auto; store.set('pf-auto', auto); tools(); tip(auto ? 'The next wave comes by itself when the countdown ends.' : 'The next wave waits until you send it.'); };
+$('bAuto').onclick = () => { if (room || turns) return tip(turns ? TURNAUTO : NOAUTO, 4); auto = !auto; store.set('pf-auto', auto); tools(); tip(auto ? 'The next wave comes by itself when the countdown ends.' : 'The next wave waits until you send it.'); };
 function tools() { // buttons that work differently in a room
   const lock = (id, why, title) => { const b = $(id); why ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled'); b.title = why || title; if (id === 'bPause') b.title = why || 'Pause'; };
-  press('bAuto', auto || !!room); lock('bPause', room && NOPAUSE, ''); lock('bAuto', room && NOAUTO, 'Send the next wave by itself when the countdown ends'); $('bNew').title = room ? 'Room' : 'Campaign map'; $('bNew').setAttribute('aria-label', $('bNew').title);
+  press('bAuto', !turns && (auto || !!room)); lock('bPause', room && NOPAUSE, ''); lock('bAuto', turns ? TURNAUTO : room && NOAUTO, 'Send the next wave by itself when the countdown ends'); $('bNew').title = room ? 'Room' : 'Campaign map'; $('bNew').setAttribute('aria-label', $('bNew').title);
 }
 const counting = () => !!room && room.countdown > 0;
 $('bSound').onclick = () => { sound = !sound; press('bSound', sound); icon($('bSound').firstChild, sound ? 'sound' : 'mute'); if (sound) { try { ac = ac || new AudioContext(); ac.resume(); beep('up'); } catch { sound = false; press('bSound', false); icon($('bSound').firstChild, 'mute'); } } };
 function aim(k) { if (ended(g) || counting() || g.cd[k] > 0) return; setWatch(null); close(); ui.spell = ui.spell === k ? null : k; if (ui.spell) tip(k === 'rain' ? 'Tap where the shells should land.' : 'Tap the road to drop two soldiers.', 4); }
 $('sRain').onclick = () => aim('rain'); $('sHelp').onclick = () => aim('help'); $('sBlow').onclick = () => { const k = trickOf(g); if (act('x', 'blow', 0, 0) && !team && k) tip(k.hint); };
-function send() { if (room && myRace && ended(g)) return again(); if (ended(g) || counting() || g.queue.length) return; if (team) return void team.ask(['w']); const b = callWave(g); if (b) tip(`Sent early: +${b} gold`); } $('bWave').onclick = send;
+function send() { if (room && myRace && ended(g)) return again(); if (ended(g) || counting() || g.queue.length || (turns && (turns.done || g.wave >= turns.round))) return; if (team) return void team.ask(['w']); const b = callWave(g); if (b && !turns) tip(`Sent early: +${b} gold`); } $('bWave').onclick = send;
 
 // ---------- the enemy guide: a page of small portraits, one large one ----------
 let foeOn = Object.keys(FOES)[0], foeAt = 0, foeN = 12, foeTab = 'foes';
@@ -226,11 +227,11 @@ addEventListener('resize', () => { if (!$('foeS').hidden) foeGuide(true); });
 let chap = null, chartKey = '', thumbs = [], picT = 0; const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'], chapOf = i => MAPS[i].chapter ?? 0, noOf = i => MAPS[i].no ?? i + 1;
 const bestOf = (m, mode, diff, co) => bests[[m.id, mode, diff, ...(co ? ['co'] : [])].join('.')] || {};
 const medalsOn = m => Math.max(...Object.keys(DIFFS).flatMap(d => [bestOf(m, 'campaign', d).medals || 0, bestOf(m, 'campaign', d, true).medals || 0]));
-const reach = () => { let n = -1; MAPS.forEach((m, i) => { if (medalsOn(m)) n = i; }); return n + 3; }, isOpen = i => !!room || !MODES[pick.mode].campaign || i <= reach(); // three maps past the furthest one won
+const reach = () => { let n = -1; MAPS.forEach((m, i) => { if (medalsOn(m)) n = i; }); return n + 3; }, isOpen = i => !!room || !!crew || !MODES[pick.mode].campaign || i <= reach(); // three maps past the furthest one won
 const disc = n => [0, 1, 2].map(i => `<svg aria-hidden="true"><use href="#m${i < n ? 1 : 0}"/></svg>`).join('');
 const canPick = () => !room || (room.isHost && room.phase === 'lobby' && room.status === 'in');
 function chart() {
-  if (chap == null || chap >= CHAPTERS.length) chap = chapOf(pick.map); const box = $('chart'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const camp = MODES[pick.mode].campaign, open = reach(), key = [chap, w, h, pick.mode, pick.diff, !!pick.co, !!room, open].join();
+  if (chap == null || chap >= CHAPTERS.length) chap = chapOf(pick.map); const box = $('chart'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const camp = MODES[pick.mode].campaign, open = reach(), key = [chap, w, h, pick.mode, pick.diff, !!pick.co, !!room || !!crew, open].join();
   $('oMap').querySelectorAll('.m').forEach(b => b.setAttribute('aria-pressed', +b.dataset.map === pick.map)); $('oMap').classList.toggle('look', !canPick()); const C = CHAPTERS[chap]; $('chSub').textContent = room ? `Chosen: ${noOf(pick.map)}. ${MAPS[pick.map].name}` : C.sub; if (key === chartKey) return; chartKey = key;
   const ids = MAPS.map((_, i) => i).filter(i => chapOf(i) === chap), small = w < 620 || h < 330, pad = small ? 14 : 30, aw = w - pad * 2;
   $('chName').textContent = `${ROMAN[chap]}. ${C.name}`; const band = $('plateT').offsetTop + $('plateT').offsetHeight + (small ? 4 : 14), ah = h - band - (small ? 14 : 26); $('chPrev').disabled = !chap; $('chNext').disabled = chap === CHAPTERS.length - 1;
@@ -264,40 +265,90 @@ function brief() {
   $('mapBest').innerHTML = `<div><dt>Best wave</dt><dd>${b.wave ? goal ? `${Math.min(b.wave, goal)} of ${goal}` : b.wave : 'None yet'}</dd></div>` + (M2.campaign ? `<div><dt>Medals</dt><dd aria-label="${b.medals || 0} of 3">${disc(b.medals || 0)}</dd></div>` : b.time != null ? `<div><dt>Best time</dt><dd>${mmss(b.time)}</dd></div>` : '');
   $('fMode').lastChild.textContent = M2.name; $('fDiff').lastChild.textContent = DIFFS[pick.diff].name; $('fMode').title = M2.hint; const cv = $('mapPic'); if (cv.offsetParent && cv.dataset.at !== String(i)) { cv.dataset.at = i; mini(cv, i, 240); clearTimeout(picT); picT = setTimeout(() => { if (cv.dataset.at === String(i)) mini(cv, i, 400); }, 120); }
 }
-const MENUS = { mode: ['fMode'], diff: ['fDiff'], gfx: ['bGfx', 'bGfx2'] };
+const MENUS = { mode: ['fMode'], diff: ['fDiff'], gfx: ['bGfx', 'bGfx2'], way: ['setFriends'] }, WAYS = [['net', 'Online', 'Everyone on their own device. Race or co-op'], ['here', 'On this device', 'Take turns, one wave at a time']];
 function menu(k, by) { // the list behind Mode, Difficulty and Graphics
   const el = $('menu'), all = Object.values(MENUS).flat(); by = by || (k ? $(MENUS[k][0]) : null); for (const id of all) $(id).setAttribute('aria-expanded', $(id) === by); if (!k) { if (!el.hidden && el.contains(document.activeElement)) (MENUS[el.dataset.k] || []).map($).find(b => b.offsetParent && !b.closest('[inert]'))?.focus(); el.hidden = true; return; }
-  const list = k === 'gfx' ? Object.entries(Scene.LEVELS).map(([v, [name, hint]]) => [v, name, v === 'auto' && !Scene.flat && Scene.pick === 'auto' ? `${hint}. Now ${Scene.LEVELS[Scene.level[0]][0].toLowerCase()}` : hint]) : Object.entries(k === 'mode' ? MODES : DIFFS).map(([v, o]) => [v, o.name, k === 'mode' ? o.hint : o.hp === 1 ? 'Hard enough' : `Enemies have ${pc(o.hp - 1)} more health`]), now = k === 'gfx' ? Scene.pick : pick[k];
+  const list = k === 'way' ? WAYS : k === 'gfx' ? Object.entries(Scene.LEVELS).map(([v, [name, hint]]) => [v, name, v === 'auto' && !Scene.flat && Scene.pick === 'auto' ? `${hint}. Now ${Scene.LEVELS[Scene.level[0]][0].toLowerCase()}` : hint]) : Object.entries(k === 'mode' ? MODES : DIFFS).map(([v, o]) => [v, o.name, k === 'mode' ? o.hint : o.hp === 1 ? 'Hard enough' : `Enemies have ${pc(o.hp - 1)} more health`]), now = k === 'gfx' ? Scene.pick : k === 'way' ? '' : pick[k];
   el.dataset.k = k; el.innerHTML = list.map(([v, name, hint]) => `<button data-${k}="${v}" aria-pressed="${now === v}"><b>${name}</b><span>${hint}</span></button>`).join('');
-  el.hidden = false; const r = by.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(8, Math.min(innerWidth - w - 8, k === 'gfx' ? r.right - w : r.left)) + 'px'; el.style.top = Math.max(8, r.top - h - 6 > 8 ? r.top - h - 6 : Math.min(innerHeight - h - 8, r.bottom + 6)) + 'px'; (el.querySelector('[aria-pressed=true]') || el.firstChild).focus();
+  el.hidden = false; const r = by.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(8, Math.min(innerWidth - w - 8, k === 'gfx' || k === 'way' ? r.right - w : r.left)) + 'px'; el.style.top = Math.max(8, r.top - h - 6 > 8 ? r.top - h - 6 : Math.min(innerHeight - h - 8, r.bottom + 6)) + 'px'; (el.querySelector('[aria-pressed=true]') || el.firstChild).focus();
 }
 for (const id of MENUS.gfx) $(id).onclick = () => $('menu').hidden || $('menu').dataset.k !== 'gfx' ? menu('gfx', $(id)) : menu(null);
 $('fMode').onclick = () => menu($('menu').hidden || $('menu').dataset.k !== 'mode' ? 'mode' : null); $('fDiff').onclick = () => menu($('menu').hidden || $('menu').dataset.k !== 'diff' ? 'diff' : null);
 $('menu').onkeydown = e => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const a = [...$('menu').children]; a[(a.indexOf(document.activeElement) + d + a.length) % a.length].focus(); } };
-addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,.field,.gfx')) menu(null); });
+addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,.field,.gfx,#setFriends')) menu(null); });
 const shutAll = () => { $('setup').hidden = $('end').hidden = true; menu(null); board.focus({ preventScroll: true }); };
 function setup() { setTimeout(() => Scene.warm(), 700); close(); drop(); $('end').hidden = true; if ($('setup').hidden) chap = null; $('setup').hidden = false; sheet(); }
 function sheet() { // the campaign screen, from the current state
-  if ($('setup').hidden) return; $('setup').classList.toggle('room', !!room); $('lobby').hidden = !room; $('setFriends').hidden = !!room; $('oTeam').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!pick.co === (b.dataset.co === '1'))); brief(); if (room) lobby(); else {
-    $('battle').hidden = $('choose').hidden = false; $('roomNew').hidden = $('roomLeave').hidden = $('setT').hidden = true; $('setX').textContent = 'Back to battle'; $('setX').hidden = ended(g) || !g.wave; $('setGo').textContent = 'Begin battle'; $('setGo').disabled = !isOpen(pick.map); $('setGo').removeAttribute('aria-pressed'); }
+  if ($('setup').hidden) return; $('setup').classList.toggle('room', !!room || !!crew); $('setup').classList.toggle('solo', !room); $('lobby').hidden = !room; $('crew').hidden = !crew; $('setFriends').hidden = !!room || !!crew; $('oTeam').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!pick.co === (b.dataset.co === '1'))); brief(); if (room) lobby(); else {
+    $('battle').hidden = $('choose').hidden = false; $('roomNew').hidden = $('roomLeave').hidden = $('setT').hidden = true; $('setX').textContent = 'Back to battle'; $('setX').hidden = turns ? turns.done : ended(g) || !g.wave; $('setGo').textContent = 'Begin battle'; $('setGo').disabled = !isOpen(pick.map); $('setGo').removeAttribute('aria-pressed'); $('crewX').hidden = !crew; if (crew) crewGo(); }
   chart();
 }
 new ResizeObserver(() => { if (!$('setup').hidden) { menu(null); chart(); brief(); } }).observe($('chart'));
 const samePick = q => pick.map === q.map && pick.mode === q.mode && pick.diff === q.diff && !!pick.co === !!q.co;
-for (const id of ['setup', 'menu']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.gfx) { Scene.choose(d.gfx); return menu(null); } if (d.map) { if (!canPick()) return; pick.map = +d.map; } else if (d.mode) pick.mode = d.mode; else if (d.diff) pick.diff = d.diff; else if (d.co) pick.co = d.co === '1'; else return; menu(null); if (room) room.choose(pick); keep(); $('setP').hidden = true; sheet(); });
-$('setX').onclick = () => { shutAll(); }; $('bNew').onclick = () => setup(); $('setGo').onclick = () => room ? roomGo() : begin();
+for (const id of ['setup', 'menu']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.gfx) { Scene.choose(d.gfx); return menu(null); } if (d.way) { menu(null); return d.way === 'here' ? setCrew(true) : online(); } if (d.map) { if (!canPick()) return; pick.map = +d.map; } else if (d.mode) pick.mode = d.mode; else if (d.diff) pick.diff = d.diff; else if (d.co) pick.co = d.co === '1'; else return; menu(null); if (room) room.choose(pick); keep(); $('setP').hidden = true; sheet(); });
+$('setX').onclick = () => { shutAll(); if (turns && !turns.done && !turns.live) hand(); }; $('bNew').onclick = () => setup(); $('setGo').onclick = () => room ? roomGo() : crew ? beginTurns() : begin();
 function begin() {
+  turns = null; saveTurns(); tools();
   const same = samePick(g) && ended(g); keep(); g = newGame(pick.map, pick.mode, pick.diff);
   if (same) me.runs++; else { me = { best: 0, time: null, runs: 1 }; seen = new Set(); resetBots(); } setWatch(null); close(); camHome(true); intelKey = ''; shutAll(); paused && $('bPause').click(); $('app').classList.toggle('alone', alone()); tip(near1() ? HELLO : HELLO + ' Drag to look around, ' + (matchMedia('(pointer: coarse)').matches ? 'pinch' : 'scroll') + ' to zoom.', 6);
+}
+// ---------- taking turns on one device: everybody has their own map and gold, and plays the same wave one after another ----------
+const crewNames = () => crew.map((n, i) => Net.cleanName(n) || (i < 2 ? `Player ${i + 1}` : '')).filter(Boolean);
+function setCrew(on) { crew = on ? [0, 1, 2, 3].map(i => (store.get('pf-crew') || [])[i] || '') : null; if (crew) document.querySelectorAll('#crew input').forEach((e, i) => { e.value = crew[i]; }); chap = null; sheet(); if (crew) $('crew').querySelector('input').focus({ preventScroll: true }); }
+document.querySelectorAll('#crew input').forEach((e, i) => { e.oninput = () => { crew[i] = e.value; store.set('pf-crew', crew); crewGo(); }; e.onkeydown = v => { if (v.key === 'Enter') beginTurns(); v.stopPropagation(); }; });
+$('crewX').onclick = () => setCrew(false);
+function crewGo() { $('setGo').textContent = `Start with ${crewNames().length} players`; $('setGo').disabled = false; }
+function beginTurns() {
+  keep(); turns = { who: crewNames().map((name, i) => ({ name, i, g: newGame(pick.map, pick.mode, pick.diff), me: { best: 0, time: null, runs: 1 }, seen: new Set(), lost: 0 })), at: -1, round: 1, done: false, said: '', rest: 0, had: 0 };
+  if (paused) $('bPause').click(); tip(''); nextTurn();
+}
+const mine = () => turns && turns.who[turns.at], turnOver = () => g.over || g.won || (g.wave >= turns.round && !g.queue.length && !g.foes.length);
+function nextTurn() { // the next one still standing. After the last one the round is over
+  const T = turns, n = T.who.length; do { if (++T.at >= n) { const up = T.who.filter(p => !ended(p.g)); if (up.length < 2) return endTurns(); T.at = 0; T.round++; } } while (ended(T.who[T.at].g));
+  takeSeat(); saveTurns(); hand();
+}
+function takeSeat() { const p = mine(); setWatch(null); close(); drop(); ui.spell = null; g = p.g; me = p.me; seen = p.seen; acc = 0; tip(''); if (g.wave && !ended(g)) g.next = 1 / 30; turns.had = g.lives; turns.rest = 0; intelKey = ''; tools(); camHome(true); }
+function turnDone() { // our wave is over: one more second to see how it ended, then the next player
+  const T = turns, p = mine(); close(); drop(); ui.spell = null; p.lost = T.had - g.lives; T.said = g.over ? `${p.name} fell on wave ${g.wave}.` : `${p.name} held wave ${T.round}${p.lost ? ` and lost ${p.lost} ${p.lost > 1 ? 'lives' : 'life'}` : ' without losing a life'}.`; nextTurn();
+}
+// Who is ahead: still standing first, then waves, then lives (in Blitz the clock, once finished), between two who fell on the same wave the one who stopped more, and between two with the same lives at the very end the faster one
+const scoreOf = p => p.g.over ? [0, p.g.wave, p.g.kills] : p.g.won && p.g.mode === 'speed' ? [1, -Math.round(clockOf(p.g) * 10), 0] : [1, p.g.lives, p.g.won ? -Math.round(p.g.time) : 0];
+const byScore = (a, b) => { const x = scoreOf(a), y = scoreOf(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; }, placeOf = p => 1 + turns.who.filter(o => byScore(o, p) < 0).length, NTH = ['1st', '2nd', '3rd', '4th'], rankOf = p => turns.who.every(o => placeOf(o) === 1) ? '' : NTH[placeOf(p) - 1]; // no places while all are level
+function table(list) { // the standings on the sheet between turns
+  $('endR').hidden = false; $('endR').replaceChildren(...list.map(p => { const li = document.createElement('li'), k = p.g.lives / p.g.max, add = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s != null) e.textContent = s; li.append(e); return e; }; li.className = [p === mine() && !turns.done ? 'on' : '', p.g.over ? 'out' : ''].join(' '); add('b', 'pl', rankOf(p)); add('b', 'nm', p.name); const u = document.createElement('u'); u.style.cssText = `width:${k * 100}%;background:${hpCol(k)}`; add('i', 'hp').append(u); add('span', '', p.g.over ? `Fell on wave ${p.g.wave}` : p.g.won && p.g.mode === 'speed' ? mmss(clockOf(p.g)) : `${p.g.lives} of ${p.g.max} lives`); return li; }));
+}
+function turnSheet(title, text, go, does) { // the same sheet that ends a battle
+  $('setup').hidden = true; $('end').hidden = false; $('end').className = 'sheet turns'; $('endE').textContent = `${MAPS[g.map].name}, ${MODES[g.mode].name.toLowerCase()}, ${DIFFS[g.diff].name.toLowerCase()}`; $('endT').textContent = title; $('endM').hidden = true; $('endP').textContent = text; $('endS').innerHTML = '';
+  const t0 = performance.now(); endDo = { go: () => { if (performance.now() - t0 > 500) does(); }, map: () => setup() }; $('endGo').textContent = go; $('endGo').hidden = false; $('endAgain').hidden = true; $('endMap').hidden = false; $('endMap').textContent = 'Leave'; $('endGo').focus(); raceT = 0; // a late press of Space must not start the next turn
+}
+function hand() { const T = turns, p = mine(), goal = goalOf(g); table(T.who.slice().sort(byScore)); turnSheet(`${p.name}'s turn`, `${T.said ? T.said + ' ' : ''}${T.round === 1 ? `Pass the device to ${p.name}. Build first, then send the wave.` : `Next up: wave ${T.round}${goal ? ` of ${goal}` : ''}.`}`, 'Start turn', () => { shutAll(); tip(`${p.name}, build, then send wave ${T.round}.`, 5); }); }
+function endTurns() {
+  const T = turns; T.done = true; const l = T.who.slice().sort(byScore), top = l.filter(p => placeOf(p) === 1), w = top[0]; T.at = w.i; takeSeat(); saveTurns(); table(l); const all = l.every(p => p.g.over);
+  turnSheet(top.length > 1 ? 'A draw' : `${w.name} wins`, [T.said, top.length > 1 ? `${top.map(p => p.name).join(' and ')} did equally well.` : all && l[1].g.wave === w.g.wave ? `${w.name} stopped more enemies.` : w.g.won ? w.g.mode === 'speed' ? 'Fastest of all.' : l[1].g.won && l[1].g.lives === w.g.lives ? `The same lives as ${l[1].name}, but faster.` : 'More lives left than anyone else.' : `Held out longest.`].filter(Boolean).join(' '), 'Play again', () => { crew = T.who.map(p => p.name); while (crew.length < 4) crew.push(''); Object.assign(pick, { map: g.map, mode: g.mode, diff: g.diff }); beginTurns(); }); if (w.g.won) beep('won');
+}
+function saveTurns() { // between turns the whole match is kept, so a closed tab does not lose it
+  const T = turns; if (!T || T.done) { try { localStorage.removeItem('pf-turns'); } catch {} return; }
+  store.set('pf-turns', { v: 1, when: Date.now(), id: MAPS[g.map].id, at: T.at, round: T.round, said: T.said, who: T.who.map(p => ({ name: p.name, seen: [...p.seen], s: Coop.pack({ pick: p.g, g: p.g, on: [], purse: {}, cds: {}, tick: 0 }) })) });
+}
+function loadTurns() { // true when a match was picked up again
+  const d = store.get('pf-turns'); try {
+    if (!d || d.v !== 1 || Date.now() - d.when > 432e5 || !(d.who.length > 1 && d.who.length < 5)) return false; const who = d.who.map((p, i) => { const q = Coop.unpack(p.s).g; if (MAPS[q.map].id !== d.id) throw 0; return { name: Net.cleanName(p.name) || `Player ${i + 1}`, i, g: q, me: { best: q.wave, time: null, runs: 1 }, seen: new Set(p.seen), lost: 0 }; });
+    if (!who[d.at] || ended(who[d.at].g)) return false; turns = { who, at: d.at, round: d.round, said: String(d.said || ''), done: false, rest: 0, had: 0 }; Object.assign(pick, { map: who[0].g.map, mode: who[0].g.mode, diff: who[0].g.diff }); crew = who.map(p => p.name); while (crew.length < 4) crew.push(''); document.querySelectorAll('#crew input').forEach((e, i) => { e.value = crew[i]; }); takeSeat(); hand(); return true;
+  } catch { turns = crew = null; return false; }
+}
+function seats() { // the panel at the side: everyone's lives, and a tap shows their map
+  $('race').classList.remove('co'); $('race').classList.add('turns'); ui.own = null; if (watch) set('watchT', `This is ${watch.name}'s map.`);
+  rows.forEach((el, i) => { const p = turns.who[i]; el.hidden = !p; if (!p) return; const q = p.g, k = q.lives / q.max, on = p === mine() && !turns.done, s = (c, v) => { const e = el.querySelector(c); if (e.textContent !== v) e.textContent = v; }; el.style.order = i; el.classList.toggle('me', on); el.classList.toggle('out', q.over); el.classList.toggle('low', !q.over && k <= .3); s('.pos', rankOf(p)); el.querySelector('.pos').hidden = !rankOf(p); s('.name', p.name); s('.wv', 'Wave ' + q.wave); s('.life .num', q.over ? 'Out' : `${q.lives} / ${q.max}`); const u = el.querySelector('.hp u'); u.style.width = k * 100 + '%'; u.style.background = hpCol(k); s('.news', q.over ? `Fell on wave ${q.wave}` : on ? 'Playing now' : q.wave >= turns.round ? 'Done with this wave' : 'Still to play'); el.title = on ? '' : `See ${p.name}'s map`; });
 }
 // ---------- the end of a battle ----------
 let endDo = {}; for (const [id, k] of [['endGo', 'go'], ['endAgain', 'again'], ['endMap', 'map']]) $(id).onclick = () => endDo[k] && endDo[k]();
 function finish() {
+  if (turns) return; // the turn itself ends in advance()
   close(); ui.spell = null; setWatch(null); me.best = Math.max(me.best, g.wave); if (g.won) me.time = Math.min(me.time ?? 1e9, clockOf(g)); const camp = !!MODES[g.mode].campaign, goal = goalOf(g), n = g.won && camp ? medals(g) : 0, r = bests[recKey()] || {}, was = r.wave || 0, had = r.medals || 0;
   r.wave = Math.max(was, g.wave); if (g.won) r.time = Math.min(r.time ?? 1e9, clockOf(g)); if (n) r.medals = Math.max(had, n); bests[recKey()] = r; store.set('pf-best', bests); race();
   const next = camp && g.won && g.map + 1 < MAPS.length ? g.map + 1 : null, onward = () => { pick.map = next; begin(); }, host = room && room.isHost && g.co, stat = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`, place = rows[0].querySelector('.pos').textContent;
   $('setup').hidden = true; $('end').hidden = false; $('end').classList.toggle('lost', !g.won); $('endE').textContent = `${MAPS[g.map].name}, ${MODES[g.mode].name.toLowerCase()}, ${DIFFS[g.diff].name.toLowerCase()}`; $('endT').textContent = g.won ? 'Victory' : 'Headquarters fell';
-  $('endM').hidden = !(camp && g.won); $('endM').innerHTML = ''; for (let i = 0; i < 3; i++) { const cv = document.createElement('canvas'); cv.width = cv.height = 208; $('endM').append(cv); icon(cv, i < n ? 'medal' : 'nomedal'); } $('endM').setAttribute('aria-label', `${n} of 3 medals`);
+  $('endR').hidden = true; $('end').classList.remove('turns'); $('endM').hidden = !(camp && g.won); $('endM').innerHTML = ''; for (let i = 0; i < 3; i++) { const cv = document.createElement('canvas'); cv.width = cv.height = 208; $('endM').append(cv); icon(cv, i < n ? 'medal' : 'nomedal'); } $('endM').setAttribute('aria-label', `${n} of 3 medals`);
   $('endP').textContent = [g.won ? camp ? n === 3 ? 'The line held and hardly anything got through.' : `The line held. Keep ${n === 2 ? 9 : 5} lives for ${n === 2 ? 'the third medal' : 'another medal'}.` : `All ${goal} waves cleared.` : goal ? `You held ${Math.max(0, g.wave - 1)} of ${goal} waves.` : `Fallen on wave ${g.wave}.`, g.co ? g.won ? 'Your team did it.' : 'Your team went down together.' : alone() ? '' : `You are ${place} in this race.`, !g.won && was && g.wave > was ? 'That is a new personal best here.' : '', g.co ? 'Anyone can restart for the whole team.' : room ? 'Your best result still counts if you go again.' : ''].filter(Boolean).join(' ');
   $('endS').innerHTML = (g.won ? stat('Lives kept', `${g.lives} of ${g.max}`) + stat('Time', mmss(clockOf(g))) + (g.mode === 'speed' ? stat('Best time', mmss(r.time)) : '') : stat('Wave', goal ? `${g.wave} of ${goal}` : g.wave) + stat('Best wave', r.wave)) + stat('Enemies stopped', g.kills);
   const say = (id, text) => { $(id).hidden = !text; if (text) $(id).textContent = text; };
@@ -311,7 +362,7 @@ function finish() {
 const friends = new Map(); let raidAt = 0, armNew = 0, copyT = 0;
 function enterRoom(code, create) {
   const old = ses.get(); saved = old && old.code === code && old.v === 2 && old.pick && (MAPS[old.pick[0]] || {}).id === old.map ? old : null; myRace = null; friends.clear(); if (paused) $('bPause').click(); setWatch(null);
-  room = new Net.Room(code, { create, name: store.get('pf-name') || '', id: saved && saved.id, back: saved && { pick: saved.pick, race: saved.race }, pick: { ...pick }, onChange: onRoom, onNewId: () => { saved = null; myRace = null; team = null; }, onCo: m => { if (team && myRace === room.race) team.hear(m); }, snap: r => r === myRace && !team ? Net.packSnap(g, me) : null,
+  crew = turns = null; saveTurns(); room = new Net.Room(code, { create, name: store.get('pf-name') || '', id: saved && saved.id, back: saved && { pick: saved.pick, race: saved.race }, pick: { ...pick }, onChange: onRoom, onNewId: () => { saved = null; myRace = null; team = null; }, onCo: m => { if (team && myRace === room.race) team.hear(m); }, snap: r => r === myRace && !team ? Net.packSnap(g, me) : null,
     onRaid: name => { if (myRace && !counting() && raid(g)) tip(`${name} sent a raid at you!`, 4); } });
   try { const u = new URL(location.href); u.searchParams.set('room', code); history.replaceState(null, '', u); } catch {}
   $('roomName').value = room.name; tools(); setup();
@@ -372,7 +423,8 @@ function lobby() {
   if (inn && !race && !host) go.setAttribute('aria-pressed', r.ready); else go.removeAttribute('aria-pressed');
   $('setX').hidden = !done || !!r.pick.co; $('setX').textContent = 'Watch the race'; $('roomLeave').hidden = !inn && !joining; $('roomNew').hidden = !(host && race); if (Date.now() - armNew > 4000) $('roomNew').textContent = r.pick.co ? 'New battle' : 'New race';
 }
-$('setFriends').onclick = () => { if (!Net.kind) { $('setP').hidden = false; $('setP').textContent = 'Playing with friends does not work in this preview. Open the game at its own web address.'; return; } enterRoom(Net.newCode(), true); };
+$('setFriends').onclick = () => menu($('menu').hidden || $('menu').dataset.k !== 'way' ? 'way' : null);
+const online = () => { if (!Net.kind) { $('setP').hidden = false; $('setP').textContent = 'Playing with friends does not work in this preview. Open the game at its own web address.'; return; } enterRoom(Net.newCode(), true); };
 $('roomLeave').onclick = leaveRoom;
 $('roomNew').onclick = () => { if (Date.now() - armNew > 4000) { armNew = Date.now(); $('roomNew').textContent = room.pick.co ? 'End this battle for all?' : 'End this race for all?'; setTimeout(sheet, 4100); } else { armNew = 0; room.toLobby(); } };
 $('roomName').oninput = e => { const n = Net.cleanName(e.target.value); store.set('pf-name', n); room.setName(n); sheet(); };
@@ -411,7 +463,7 @@ function resetBots() { for (const b of bots) Object.assign(b, { g: newGame(pick.
 resetBots();
 const newsOf = l => l[2] || `Lost ${l[0]} ${l[0] > 1 ? 'lives' : 'life'} to ${/^[aeiou]/i.test(FOES[l[1]].name) ? 'an' : 'a'} ${FOES[l[1]].name.toLowerCase()}`;
 function stepBots(dt) {
-  if (alone() || (!g.wave && !bots[0].g.wave)) return;
+  if (turns || alone() || (!g.wave && !bots[0].g.wave)) return;
   for (const b of bots) {
     if (ended(b.g)) { if (b.g.over && (b.wait -= dt) <= 0) { b.g = newGame(b.g.map, b.g.mode, b.g.diff); b.runs++; b.news = 'Starting over'; b.warm = 3; if (watch === b) close(); } continue; }
     b.warm = (b.warm ?? 1 + b.i * 1.5) - dt; b.acc += dt; while (b.acc >= 1 / 30) { step(b.g, 1 / 30); b.acc -= 1 / 30; }
@@ -422,28 +474,28 @@ function stepBots(dt) {
   }
 }
 // The campaign is played alone against the war. Every other solo battle is a race with the practice bots.
-const alone = () => !room && !!MODES[g.mode].campaign;
+const alone = () => !room && !turns && !!MODES[g.mode].campaign;
 
 // ---------- race panel ----------
 const RAID = 40;
 $('race').innerHTML = ['You', ...bots.map(b => b.name)].map((n, i) => `<div class="r panel${i ? '' : ' me'}"><span class="pos"></span><span class="name">${n}</span><span class="wv"></span><div class="life"><i class="hp"><u></u></i><b class="num"></b></div><canvas width="100" height="100" aria-hidden="true"></canvas><span class="news"></span>${i ? `<div class="act"><button data-w="${i - 1}">Watch</button><button data-t="${i - 1}" title="Send six fast troops at them">Raid ${RAID}</button></div>` : '<div class="act"></div>'}</div>`).join('');
 const rows = [...$('race').children]; rows.forEach((el, i) => { const c = el.querySelector('canvas').getContext('2d'); c.scale(2, 2); c.translate(25, 25); drawFace(c, COLS[i], i); }); let shown = bots; // who is in rows 2 to 4 right now
-$('race').addEventListener('click', e => { if (team) return; const b = e.target.closest('button'); if (!b) { const o = shown[rows.indexOf(e.target.closest('.r')) - 1]; if (o) setWatch(watch === o ? null : o); return; } if (b.disabled) return; const o = shown[+(b.dataset.w || b.dataset.t)]; if (!o) return; if (b.dataset.w) setWatch(watch === o ? null : o); else raidOn(o); });
+$('race').addEventListener('click', e => { if (team) return; if (turns) { const p = turns.who[rows.indexOf(e.target.closest('.r'))]; if (p) setWatch(p === mine() || watch === p ? null : p); return; } const b = e.target.closest('button'); if (!b) { const o = shown[rows.indexOf(e.target.closest('.r')) - 1]; if (o) setWatch(watch === o ? null : o); return; } if (b.disabled) return; const o = shown[+(b.dataset.w || b.dataset.t)]; if (!o) return; if (b.dataset.w) setWatch(watch === o ? null : o); else raidOn(o); });
 function raidOn(o) { if (g.gold >= RAID && (o.friend ? sendRaid(o) : raid(o.g))) { g.gold -= RAID; tip(`Raid sent to ${o.name}.`); } }
 const noRaid = o => ended(g) || ended(o.g) || !!o.gone || !o.g.wave || g.gold < RAID; $('watchRaid').onclick = () => { if (watch) raidOn(watch); };
 function sendRaid(o) { const t = performance.now(); if (o.gone || ended(o.g) || !o.g.wave || t - raidAt < 1000 || room.status !== 'in') return false; raidAt = t; room.raid(o.id); return true; }
-function setWatch(o) { watch = o; close(); ui.spell = null; drop(); $('watchbar').hidden = !o; if (o) watchText(); }
+function setWatch(o) { watch = o; close(); ui.spell = null; drop(); $('watchbar').hidden = !o; $('watchRaid').hidden = !!turns; if (o && !turns) watchText(); else raceT = 0; }
 function watchText() { set('watchT', watch.gone ? `${watch.name} is disconnected. This is their last board.` : `Watching ${watch.name}. Your own battle goes on.`); }
 $('unwatch').onclick = () => setWatch(null);
 const hpCol = hpTone;
 function race() {
-  $('app').classList.toggle('alone', alone()); if (alone()) return; if (team) return squad(); $('race').classList.remove('co'); ui.own = null;
+  $('app').classList.toggle('alone', alone()); if (alone()) return; if (turns) return seats(); $('race').classList.remove('turns'); if (rows[0].querySelector('.act') && !rows[0].classList.contains('me')) rows.forEach((el, i) => el.classList.toggle('me', !i)); if (team) return squad(); $('race').classList.remove('co'); ui.own = null;
   shown = rivals(); if (watch) { if (shown.includes(watch)) watchText(); else setWatch(null); }
   const all = [{ g, best: me.best, time: me.time, runs: me.runs, news: '' }, ...shown]; rows.forEach((el, i) => el.hidden = i >= all.length);
   const val = p => p.time != null ? 1e6 - p.time : p.best * 100 + (ended(p.g) || p.g.wave < p.best ? 0 : p.g.lives), order = all.map((_, i) => i).sort((a, b) => val(all[b]) - val(all[a]) || a - b), top = all[order[0]];
   all.forEach((p, i) => {
     const el = rows[i], place = order.indexOf(i), q = p.g, k = q.lives / q.max; el.style.order = place; el.classList.toggle('low', !!i && !q.over && k <= .3); el.classList.toggle('out', !!i && (q.over || !!p.gone));
-    const s = (c, v) => { const e = el.querySelector(c); if (e.textContent !== v) e.textContent = v; }; s('.pos', ['1st', '2nd', '3rd', '4th'][place]); s('.wv', p.time != null ? mmss(p.time) : 'Wave ' + q.wave); s('.name', i ? p.name : 'You'); s('.life .num', p.gone ? 'Disconnected' : q.over ? 'Out' : `${q.lives} / ${q.max}`);
+    const s = (c, v) => { const e = el.querySelector(c); if (e.textContent !== v) e.textContent = v; }; el.querySelector('.pos').hidden = false; s('.pos', ['1st', '2nd', '3rd', '4th'][place]); s('.wv', p.time != null ? mmss(p.time) : 'Wave ' + q.wave); s('.name', i ? p.name : 'You'); s('.life .num', p.gone ? 'Disconnected' : q.over ? 'Out' : `${q.lives} / ${q.max}`);
     const u = el.querySelector('.hp u'); u.style.width = k * 100 + '%'; u.style.background = hpCol(k);
     let gap = p === top ? 'In the lead.' : top.time != null ? `Leader finished in ${mmss(top.time)}.` : top.best - p.best > 0 ? `${top.best - p.best} ${top.best - p.best > 1 ? 'waves' : 'wave'} behind.` : 'Level with the leader.'; if (all.every(o => !o.g.wave && !o.best)) gap = 'Waiting for the first wave.'; if (watch === p) $('watchRaid').disabled = noRaid(p);
     s('.news', `Best wave ${p.best}${p.runs > 1 ? `, try ${p.runs}` : ''}`); el.title = i ? p.news : gap;
@@ -456,7 +508,7 @@ function race() {
 let intelKey = '';
 const room4 = () => innerWidth < innerHeight ? Math.floor((innerWidth - 40) / 62) : innerHeight <= 560 ? alone() ? 6 : 3 : Math.max(3, Math.floor((innerWidth - (innerWidth > 1180 ? 760 : 640)) / 74)); // how many kinds of enemy fit in the preview
 function intel() {
-  const now = g.queue.length > 0 || (g.foes.length > 0 && g.next == null), n = now ? g.wave : g.wave + 1, most = room4(), k = [g.map, g.mode, n, now, most].join(); if (k === intelKey) return; intelKey = k; const goal = goalOf(g); if (goal && n > goal) { $('intel').innerHTML = '<em>Last wave. Clear the road to win.</em>'; return; }
+  const now = g.queue.length > 0 || (turns && g.wave >= turns.round) || (g.foes.length > 0 && g.next == null), n = now ? g.wave : g.wave + 1, most = room4(), k = [g.map, g.mode, n, now, most].join(); if (k === intelKey) return; intelKey = k; const goal = goalOf(g); if (goal && n > goal) { $('intel').innerHTML = '<em>Last wave. Clear the road to win.</em>'; return; }
   const c = {}; waveOf(g, n).forEach(q => c[q.type] = (c[q.type] || 0) + 1); const all = Object.entries(c).sort((a, b) => !!FOES[b[0]].boss - !!FOES[a[0]].boss), fit = all.length > most ? all.slice(0, most - 1) : all;
   $('intel').innerHTML = `<b>${now ? 'Attacking' : 'Next wave'}</b>` + fit.map(([t, m]) => `<button data-f="${t}" title="${m} x ${FOES[t].name}. ${FOES[t].note}" aria-label="${m} ${FOES[t].name}. Open the enemy guide"><canvas width="92" height="80"></canvas>${m}</button>`).join('') + (fit.length < all.length ? `<button title="${all.slice(fit.length).map(([t, m]) => `${m} x ${FOES[t].name}`).join(', ')}" data-f="${all[fit.length][0]}">+${all.length - fit.length}</button>` : ''); $('intel').querySelectorAll('button').forEach(b => { if (b.firstElementChild) foeIcon(b.firstElementChild, b.dataset.f); });
   if (now) { const nw = Object.keys(c).filter(t => t !== 'infantry' && !seen.has(t)); Object.keys(c).forEach(t => seen.add(t)); if (nw.length) tip(`New enemy: ${FOES[nw[0]].name}. ${FOES[nw[0]].note}`, 5); else if (g.storm) tip('Blizzard! Towers see 20% less this wave.', 4); else if (g.gas) tip('Gas! Soldiers choke, and towers off high ground hit 30% weaker.', 4); else if (n === 1 && MAPS[g.map].elite) tip(MAPS[g.map].note + '.', 6); }
@@ -468,8 +520,8 @@ const set = (id, v) => { const e = $(id); if (e.textContent !== String(v)) e.tex
 let prev = performance.now(), acc = 0, raceT = 0; $('bWave').innerHTML = '<span id="wT"></span><small id="wS"></small>';
 function hud() {
   const k = g.lives / g.max, goal = goalOf(g), m = MAPS[g.map]; set('hLives', `${g.lives} / ${g.max}`); $('hBar').style.width = k * 100 + '%'; $('hBar').style.background = hpCol(k); $('hBar').parentNode.style.setProperty('--n', g.max); $('hBar').closest('.life').classList.toggle('low', k <= .3); set('hGold', Math.floor(g.gold)); set('hWave', goal ? `Wave ${g.wave} of ${goal}` : `Wave ${g.wave}`); $('hClock').hidden = g.mode !== 'speed'; if (g.mode === 'speed') set('hTime', mmss(g.wave ? clockOf(g) : 0)); set('place', MODES[g.mode].campaign ? `${noOf(g.map)}. ${m.name}` : m.name);
-  const b = $('bWave'), done = goal && g.wave >= goal, again = room && myRace && ended(g), sec = Math.ceil(g.next || 0), wait = g.wave && !done && !g.queue.length && !ended(g);
-  set('wT', again ? 'Go again' : !g.wave ? 'Send wave 1' : done ? 'Last wave' : g.queue.length ? `Wave ${g.wave} attacking` : `Send wave ${g.wave + 1}`); set('wS', wait ? [bonusOf(g) ? `+${bonusOf(g)} gold now` : '', auto || room ? `comes in ${sec}s` : ''].filter(Boolean).join(', ') : ''); b.disabled = !again && (counting() || ended(g) || g.queue.length > 0 || !!done);
+  const b = $('bWave'), done = goal && g.wave >= goal, again = room && myRace && ended(g), sec = Math.ceil(g.next || 0), held = turns && g.wave >= turns.round, wait = !turns && g.wave && !done && !g.queue.length && !ended(g);
+  set('wT', again ? 'Go again' : !g.wave ? 'Send wave 1' : done ? 'Last wave' : g.queue.length || held ? `Wave ${g.wave} attacking` : `Send wave ${g.wave + 1}`); set('wS', wait ? [bonusOf(g) ? `+${bonusOf(g)} gold now` : '', auto || room ? `comes in ${sec}s` : ''].filter(Boolean).join(', ') : ''); b.disabled = !again && (counting() || ended(g) || g.queue.length > 0 || !!held || !!done);
   const tk = trickOf(g), tr = tk && !tk.done ? tk : null; $('sBlow').hidden = !tr; for (const [id, k2, all] of [['sRain', 'rain', 45], ['sHelp', 'help', 22], ['sBlow', 'blow', tr ? tr.cd : 60]]) { const e = $(id), t = id === 'sBlow' ? tr : null; if (id === 'sBlow' && !tr) continue; const left = t ? t.left : g.cd[k2], cd = e.querySelector('.cd'); cd.style.setProperty('--p', left / all); const s = left > 0 ? Math.ceil(left) : ''; if (cd.dataset.s !== String(s)) cd.dataset.s = s; e.disabled = ended(g) || left > 0 || (!!t && g.gold < t.cost); e.setAttribute('aria-pressed', ui.spell === k2); if (t) { const pic = { bridge: 'blow', slide: 'slide', dam: 'dam', mines: 'boom', relic: 'shells' }[t.k] || 'boom'; if (e.dataset.pic !== pic) { e.dataset.pic = pic; icon(e.querySelector('canvas'), pic); } const n = e.querySelector('span'), s2 = `${t.name}${t.cost ? ` ${t.cost}` : ''}`; if (n.textContent !== s2) n.textContent = s2; e.title = t.hint; } }
   const q = (watch || { g }).g, bs = q.foes.filter(f => FOES[f.type].boss && f.hp > 0), big = bs[0]; $('boss').hidden = !big; if (big) { const n = FOES[big.type].name + (bs.length > 1 ? ` and ${bs.length - 1} more` : ''), e = $('boss'); if (e.firstChild.textContent !== n) e.firstChild.textContent = n; e.querySelector('u').style.width = Math.max(0, big.hp / big.max) * 100 + '%'; }
   $('sRain').title = 'Artillery (Q)'; $('sHelp').title = 'Reinforcements (W)'; look1(); board.classList.toggle('aim', !!(ui.spell || ui.rally));
@@ -490,8 +542,8 @@ function look(wait) {
 }
 addEventListener('resize', fit);
 function advance(dt) { // move our own game on by dt seconds
-  acc += dt; while (acc >= 1 / 60) { if (!auto && !room && g.next != null && g.next <= 1 / 30) g.next += 1 / 60; step(g, 1 / 60); acc -= 1 / 60; } if (!room) stepBots(dt); if (g.wave > me.best) me.best = g.wave; // auto start off: hold the countdown
-  if (g.ev.includes('wave')) worth0 = worth(); for (const k of new Set(g.ev)) beep(k); if (g.log.length) { tip(newsOf(g.log.pop()), 2); g.log.length = 0; } const end = g.ev.includes('over') || g.ev.includes('won'); g.ev.length = 0; if (end) finish();
+  acc += dt; while (acc >= 1 / 60) { if ((!auto || turns) && !room && g.next != null && g.next <= 1 / 30) g.next += 1 / 60; step(g, 1 / 60); acc -= 1 / 60; } if (!room) stepBots(dt); if (g.wave > me.best) me.best = g.wave; // auto start off: hold the countdown
+  if (g.ev.includes('wave')) worth0 = worth(); for (const k of new Set(g.ev)) beep(k); if (g.log.length) { tip(newsOf(g.log.pop()), 2); g.log.length = 0; } const end = g.ev.includes('over') || g.ev.includes('won'); g.ev.length = 0; if (end) finish(); if (turns && !turns.done) { turns.live = true; if (!turnOver()) turns.rest = 0; else if ((turns.rest += dt) > 1.6) { turns.live = false; turnDone(); } }
 }
 // In a room the race never stops: menus do not pause it, and a tab in the background catches up.
 const warmAt = [-1, 0]; // in a lobby the chosen map is loaded before the countdown
@@ -523,8 +575,8 @@ const packRun = () => ({ v: 5, id: MAPS[g.map].id, mode: g.mode, diff: g.diff, w
 function boot(d) {
   const code = Net.cleanCode(new URLSearchParams(location.search).get('room')), inRoom = code && Net.kind;
   if (!inRoom && d && (d.v === 4 || d.v === 5) && MAPS[homeOf(d)]) { Object.assign(pick, { map: homeOf(d), mode: d.mode, diff: d.diff }); resetBots(); loadRun(d); me = d.me; }
-  pick.co = false; fit(); tools(); pick.co = false; if (inRoom) enterRoom(code); else if (!g.wave) { setup(); if (code) { $('setP').hidden = false; $('setP').textContent = 'Rooms do not work in this preview. Open the link in its own tab.'; } } else shutAll(); requestAnimationFrame(frame);
+  pick.co = false; fit(); tools(); pick.co = false; if (inRoom) enterRoom(code); else if (loadTurns()) {} else if (!g.wave) { setup(); if (code) { $('setP').hidden = false; $('setP').textContent = 'Rooms do not work in this preview. Open the link in its own tab.'; } } else shutAll(); requestAnimationFrame(frame);
 }
-if (hot && hot.snapshot) hot.snapshot(() => ended(g) || team ? {} : packRun());
+if (hot && hot.snapshot) hot.snapshot(() => ended(g) || team || turns ? {} : packRun());
 hot && hot.ready ? hot.ready(boot) : boot({});
 }
