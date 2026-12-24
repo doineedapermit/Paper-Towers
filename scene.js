@@ -61,7 +61,7 @@ function draw(c, q, ui, who, cam, run, real) {
   size(); if (key !== who || real > 1) { key = who; V.reset(); sig = ''; }
   const r = V.rig; r.x = cam.x; r.z = cam.y; r.d = cam.d; r.p = cam.p; r.y = r.h = 0; const C = V.center || (V.center = [0, 0]); C[0] = cam.cx; C[1] = cam.cy; V.focus = 1 - cam.cy / H; V.focusW = cam.sh / 2 / H + .07; V.blur = .6;
   const now = run > 0 ? '' : [cam.x, cam.y, cam.d, cam.p, cam.cx, cam.cy, W, H, V.scale, V.qName, ui.pad, ui.hover, ui.r, ui.spell, ui.sel && ui.sel.id + '.' + ui.sel.lv, !!ui.boost, ui.boost && ui.boost.buff, ui.rally && ui.rally.id, ui.mouse && ui.mouse.x, ui.mouse && ui.mouse.y, q.gold | 0, q.towers.length].join(); if (now && now === sig) { meter.wait(); return; } sig = now; // a paused battle is not painted again and again
-  V.live = run > 0; V.follow(q, Math.min(.1, run)); V.draw(); over.draw(c, q, ui, still ? 0 : V.time); if (run > 0) meter.tick(real * 1000); else meter.wait();
+  try { V.live = run > 0; V.follow(q, Math.min(.1, run)); V.draw(); over.draw(c, q, ui, still ? 0 : V.time); } catch (e) { console.warn('3D:', e); return giveUp('The 3D picture stopped, so the battle goes on in simple 2D.'); } if (run > 0) meter.tick(real * 1000); else meter.wait();
 }
 
 // ---------- Automatic: measure real frames and step down, or once up again ----------
