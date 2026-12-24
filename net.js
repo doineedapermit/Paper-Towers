@@ -27,7 +27,7 @@ function cleanSnap(s, pick) {
   if (!int(s.w, 0, goal || 9999) || !int(s.l, 0, max) || !int(s.b, 0, goal || 9999) || !int(s.n, 1, 9999) || !num(s.c, 0, 1e6)) return null;
   const pads = new Set(), towers = [], foes = [];
   for (const t of Array.isArray(s.t) ? s.t.slice(0, 60) : []) if (Array.isArray(t) && int(t[0], 0, MAPS[pick.map].pads.length - 1) && !pads.has(t[0]) && has(TOWERS, t[1]) && int(t[2], 1, 4) && int(t[3], 0, 1)) { pads.add(t[0]); towers.push(t.slice(0, 4)); }
-  for (const f of Array.isArray(s.f) ? s.f.slice(0, 40) : []) if (Array.isArray(f) && has(FOES, f[0]) && num(f[1], -200, W + 200) && num(f[2], -200, H + 200) && num(f[3], 0, 1)) foes.push(f.slice(0, 4));
+  for (const f of Array.isArray(s.f) ? s.f.slice(0, 40) : []) if (Array.isArray(f) && has(FOES, f[0]) && num(f[1], -200, sizeOf(MAPS[pick.map]).w + 200) && num(f[2], -200, sizeOf(MAPS[pick.map]).h + 200) && num(f[3], 0, 1)) foes.push(f.slice(0, 4));
   return { wave: s.w, lives: s.l, best: Math.max(s.b, s.w), runs: s.n, clock: s.c, time: goal && num(s.tm, 0, 1e6) ? s.tm : null, over: s.e === 1, won: !!goal && s.e === 2, towers, foes };
 }
 // The update for our own board.

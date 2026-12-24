@@ -1,69 +1,27 @@
 // Paper Front rules. No drawing, no network, no DOM: the same file can run in a browser or a server.
 const W = 960, H = 560, LIVES = 10, TAU = Math.PI * 2;
 
-// ---------- maps: fixed roads, like Kingdom Rush ----------
-function curve(knots) { // a smooth line through the points
-  const pts = [], k = i => knots[Math.max(0, Math.min(knots.length - 1, i))]; let len = 0;
-  for (let i = 0; i < knots.length - 1; i++) for (let s = 0; s < 20; s++) {
-    const t = s / 20, a = k(i - 1), b = k(i), c = k(i + 1), d = k(i + 2), f = j => .5 * (2*b[j] + (c[j]-a[j])*t + (2*a[j]-5*b[j]+4*c[j]-d[j])*t*t + (3*b[j]-a[j]-3*c[j]+d[j])*t*t*t);
-    const x = f(0), y = f(1), p = pts[pts.length - 1]; if (p) len += Math.hypot(x - p.x, y - p.y); pts.push({ x, y, d: len });
-  }
-  return { pts, len };
-}
-const MAPS = [
-  { id: 'poppy', name: 'Poppy Fields', stars: 1, note: 'One road that splits in two', gold: 280, hp: 1, grow: 1.12, hq: [890, 400], sky: [-40, 330],
-    roads: (() => { const a = [[-40, 105], [100, 105], [190, 170], [165, 290], [105, 385], [170, 475], [300, 480]], z = [[770, 290], [795, 385], [868, 402]]; return [[...a, [385, 415], [395, 310], [335, 220], [385, 115], [515, 80], [640, 115], [695, 215], ...z], [...a, [430, 500], [560, 498], [650, 430], [560, 345], [585, 255], [695, 240], ...z]]; })(), pads: [] },
-  { id: 'bridge', name: 'Twin Bridges', stars: 2, note: 'Two roads, one river. You can blow the bridges', blow: true, gold: 330, hp: .9, grow: 1.125, hq: [890, 425], sky: [-40, 280], river: [[500, -30], [470, 90], [505, 210], [470, 320], [500, 440], [475, 600]],
-    roads: [[[-40, 80], [130, 80], [250, 120], [330, 215], [420, 165], [560, 155], [655, 85], [775, 125], [785, 235], [705, 310], [765, 405], [868, 427]], [[-40, 480], [100, 480], [165, 385], [95, 285], [190, 225], [285, 325], [330, 450], [430, 478], [565, 465], [640, 395], [705, 310], [765, 405], [868, 427]]], pads: [] },
-  { id: 'ridge', name: 'Winter Ridge', stars: 3, note: 'Attacked from both sides. Every third wave, a blizzard cuts tower range', storm: true, gold: 420, hp: .73, grow: 1.125, hq: [480, 300], sky: [1000, 60], via: [[720, 190], [430, 40], [130, 230]],
-    roads: [[[-40, 80], [150, 85], [300, 60], [470, 95], [640, 65], [800, 100], [870, 220], [780, 310], [860, 430], [740, 500], [600, 470], [560, 375], [505, 318]], [[-40, 500], [130, 500], [280, 510], [385, 455], [300, 375], [150, 395], [85, 290], [160, 195], [300, 190], [370, 270], [455, 312]]], pads: [] },
-  { id: 'night', name: 'Night Raid', stars: 4, note: 'Roads that cross. Towers see less in the dark unless a command post lights them', dark: true, gold: 420, hp: .72, grow: 1.14, hq: [890, 205], sky: [-40, 300],
-    roads: [[[-40, 120], [110, 115], [235, 190], [355, 330], [500, 425], [655, 440], [765, 365], [705, 255], [785, 175], [868, 207]], [[-40, 455], [110, 455], [235, 375], [355, 220], [475, 110], [610, 120], [705, 255], [785, 175], [868, 207]]], pads: [] },
-  { id: 'salient', name: 'The Salient', stars: 5, note: 'Three roads at once and no shared ground', gold: 540, hp: .62, blitz: .86, grow: 1.165, hq: [480, 485], sky: [-40, 40],
-    roads: [[[-40, 250], [95, 250], [180, 130], [295, 105], [330, 225], [240, 335], [300, 450], [452, 485]], [[1000, 250], [865, 250], [780, 130], [665, 105], [630, 225], [720, 335], [660, 450], [508, 485]], [[480, -40], [480, 60], [520, 150], [440, 240], [520, 330], [482, 440]]], pads: [] },
-  // elite maps: each breaks a habit the first five teach
-  { id: 'gas', name: 'Gas Valley', stars: 6, elite: 1, note: 'Every second wave rolls in with gas. Soldiers choke and only high ground fights at full strength', gas: true, gold: 520, hp: .68, grow: 1.16, hq: [78, 305], sky: [1000, 300],
-    roads: [[[1000, 90], [850, 85], [750, 170], [620, 110], [480, 80], [345, 125], [320, 235], [215, 305], [100, 308]], [[1000, 470], [870, 475], [790, 370], [660, 330], [560, 420], [420, 480], [280, 470], [205, 395], [215, 305], [100, 308]]], pads: [] },
-  { id: 'rail', name: 'Iron Line', stars: 7, elite: 2, note: 'Everything on wheels takes the railway straight to your door. Everyone else walks around', rail: true, gold: 600, hp: .66, grow: 1.165, hq: [890, 300], sky: [-40, 200],
-    roads: [[[-40, 290], [300, 290], [600, 290], [868, 302]], [[-40, 90], [120, 90], [230, 160], [330, 90], [470, 80], [560, 165], [680, 90], [790, 115], [800, 220], [868, 302]], [[-40, 490], [130, 490], [230, 415], [350, 485], [500, 490], [600, 410], [715, 480], [800, 430], [805, 350], [868, 302]]], pads: [] },
-  { id: 'noman', name: "No Man's Land", stars: 8, elite: 3, note: 'Four roads and constant shelling. Every 12 seconds, two of your towers are knocked out', shelled: true, gold: 720, hp: .6, blitz: .64, grow: 1.17, hq: [480, 310], sky: [-40, 270], via: [[250, 20], [700, 20], [640, 230]],
-    roads: [[[-40, 90], [130, 80], [290, 70], [350, 160], [250, 230], [330, 300], [455, 318]], [[1000, 90], [830, 80], [670, 70], [610, 160], [710, 230], [630, 300], [505, 318]], [[-40, 440], [90, 440], [190, 385], [265, 480], [400, 490], [415, 400], [470, 330]], [[1000, 440], [870, 440], [770, 385], [695, 480], [560, 490], [545, 400], [490, 330]]], pads: [] },
-];
-MAPS[0].pads = [[670,340],[220,400],[110,220],[830,280],[740,410],[250,200],[320,400],[760,200],[610,180],[480,420],[70,320],[240,300],[80,470],[170,70],[830,460]];
-MAPS[1].pads = [[790,330],[700,430],[210,330],[690,210],[220,170],[610,340],[50,370],[790,480],[120,160],[330,280],[250,420],[330,120],[380,400],[420,230],[550,90]];
-MAPS[2].pads = [[260,450],[180,280],[450,390],[330,310],[290,120],[740,400],[400,190],[760,170],[80,430],[120,150],[860,320],[620,370],[520,460],[50,220],[420,510]];
-MAPS[3].pads = [[790,280],[730,140],[660,320],[230,280],[390,270],[610,220],[310,180],[310,380],[520,160],[70,170],[70,400],[570,380],[160,210],[160,360],[750,460]];
-MAPS[4].pads = [[220,200],[740,200],[550,210],[400,140],[600,360],[570,90],[380,260],[430,360],[320,360],[180,290],[780,290],[60,180],[900,180],[170,70],[220,450]];
-MAPS[5].pads = [[270,360],[210,240],[150,410],[710,410],[450,150],[720,100],[910,400],[700,260],[480,400],[910,160],[290,100],[590,160],[370,420],[370,270],[580,310]];
-MAPS[6].pads = [[730,360],[710,210],[860,380],[400,160],[250,490],[490,400],[140,180],[620,490],[580,60],[90,370],[870,160],[550,230],[340,370],[270,210],[610,350]];
-MAPS[7].pads = [[470,420],[620,380],[340,380],[230,150],[730,150],[370,250],[590,250],[120,490],[840,490],[190,320],[770,320],[50,360],[910,360],[50,150],[910,150]];
-for (const m of MAPS) { m.paths = m.roads.map(curve); m.air = curve([m.sky, ...(m.via || [[(m.sky[0] + m.hq[0]) / 2, (m.sky[1] + m.hq[1]) / 2 - 70]]), [m.hq[0], m.hq[1] - 30]]); }
+const sizeOf = m => ({ w: m.w || W, h: m.h || H }); // the maps are in maps.js; W and H are only the usual size
+
 // ---------- modes and difficulty ----------
 const MODES = {
+  campaign: { name: 'Campaign', hint: 'Hold until the last wave is beaten. Fewer lives lost, more medals.', campaign: true },
   endless: { name: 'Last stand', hint: 'Endless waves. Whoever gets furthest wins.' },
   speed: { name: 'Blitz', hint: 'Clear 10 rushed waves of tougher enemies, fastest. Every life lost adds 10 seconds.', goal: 10, hp: 1.4, gap: 14 },
   chest: { name: 'War chest', hint: 'All your gold up front and none after. Get furthest.' },
   iron: { name: 'One life', hint: 'One leak and it is over. Get furthest.' },
 };
+const goalOf = g => MODES[g.mode].campaign ? MAPS[g.map].goal : MODES[g.mode].goal; // waves to win, or undefined when endless
+const medals = g => !g.won || !MODES[g.mode].campaign ? 0 : g.lives >= 9 ? 3 : g.lives >= 5 ? 2 : 1;
 const DIFFS = { regular: { name: 'Regular', hp: 1 }, veteran: { name: 'Veteran', hp: 1.25 }, brutal: { name: 'Brutal', hp: 1.55 } };
 // ---------- ground: some pads are better and worse at the same time ----------
 const GROUND = {
   high: { name: 'High ground', hint: '20% more range, but costs 40% more to build', cost: 1.4, range: 1.2, pow: 1 },
-  mud: { name: 'Mud', hint: '35% cheaper to build, but 20% weaker', cost: .65, range: 1, pow: .8 },
+  mud: { name: 'Soft ground', hint: '35% cheaper to build, but 20% weaker', cost: .65, range: 1, pow: .8 },
   front: { name: 'Exposed', hint: '30% stronger, but shelled out of action for 3s in every 14', cost: 1, range: 1, pow: 1.3 },
+  low: { name: 'Tidal flat', hint: 'Half price, but under water in every third wave', cost: .5, range: 1, pow: 1 },
   flat: { name: 'Flat ground', hint: '', cost: 1, range: 1, pow: 1 },
 };
-for (const m of MAPS) { // pads in order of how much road they cover; the best spots come with a catch
-  const pts = m.paths.flatMap(r => r.pts.filter((_, i) => i % 3 === 0).map(p => ({ p, n: 0 }))), rest = m.pads.map((_, i) => i); m.rank = [];
-  while (rest.length) { let b = rest[0], bs = -1; for (const i of rest) { let s = 0; for (const q of pts) if (Math.hypot(q.p.x - m.pads[i][0], q.p.y - m.pads[i][1]) < 130) s += Math.pow(.6, q.n); if (s > bs) { bs = s; b = i; } } for (const q of pts) if (Math.hypot(q.p.x - m.pads[b][0], q.p.y - m.pads[b][1]) < 130) q.n++; rest.splice(rest.indexOf(b), 1); m.rank.push(b); }
-  m.ground = m.pads.map(() => 'flat'); [[0, 'front'], [2, 'mud'], [4, 'high'], [5, 'mud'], [7, 'front'], [9, 'high'], [11, 'high'], [12, 'mud']].forEach(([k, v]) => { if (m.rank[k] != null) m.ground[m.rank[k]] = v; });
-  if (m.river) { const v = curve(m.river).pts; for (const r of m.paths) { const on = r.pts.filter(q => v.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 46)); r.span = [on[0].d, on[on.length - 1].d]; } }
-}
-function pointAt(r, d) {
-  const P = r.pts; if (d <= 0) return { x: P[0].x + Math.sign(P[1].x - P[0].x) * d, y: P[0].y, a: P[1].x < P[0].x ? Math.PI : 0 };
-  let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].d <= d) lo = m; else hi = m; }
-  const p = P[lo], q = P[hi], t = Math.min(1, (d - p.d) / (q.d - p.d || 1)); return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, a: Math.atan2(q.y - p.y, q.x - p.x) };
-}
 
 // ---------- towers ----------
 // Three levels, then one of two specialties. Each specialty has two abilities with three ranks.
@@ -151,17 +109,17 @@ const hpScale = (g, n) => Math.pow(MAPS[g.map].grow, n - 1); // harder maps star
 // ---------- game ----------
 // Ids and dice live in the game itself, so the same moves give the same result on every device.
 const dice = g => { let t = g.seed = g.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-function newGame(map = 0, mode = 'endless', diff = 'regular') { const max = mode === 'iron' ? 1 : LIVES; return { map, mode, diff, max, uid: 1, seed: map * 97 + 5, won: false, storm: false, gas: false, barT: 12, blown: 0, wave: 0, gold: mode === 'chest' ? 2800 + MAPS[map].gold : MAPS[map].gold, lives: max, kills: 0, time: 0, over: false, towers: [], foes: [], shots: [], units: [], puddles: [], fx: [], queue: [], next: null, cd: { rain: 0, help: 0, blow: 0 }, rain: [], ev: [], log: [] }; }
+function newGame(map = 0, mode = 'endless', diff = 'regular') { const max = mode === 'iron' ? 1 : LIVES; return { map, mode, diff, max, uid: 1, seed: map * 97 + 5, won: false, storm: false, gas: false, barT: 12, blown: 0, wave: 0, gold: mode === 'chest' ? 2800 + MAPS[map].gold : MAPS[map].gold, lives: max, kills: 0, time: 0, over: false, towers: [], foes: [], shots: [], units: [], puddles: [], fx: [], queue: [], next: null, cd: { rain: 0, help: 0, blow: 0 }, rain: [], ev: [], log: [], ...mapState(MAPS[map]) }; }
 const M = g => MAPS[g.map];
 // Which road an enemy takes. On a railway map, wheels ride the rails and everyone else walks.
-const lane = (m, type, p) => m.rail ? FOES[type].wheels ? 0 : 1 + p % (m.paths.length - 1) : p % m.paths.length;
+const lane = (m, type, p, n) => { if (m.rail) return FOES[type].wheels ? 0 : 1 + p % (m.paths.length - 1); const o = openRoads(m, n); return o[p % o.length]; };
 const towerAt = (g, pad) => g.towers.find(t => t.pad === pad);
-function postFor(g, t) { let b = null, bd = 1e9; for (const r of M(g).paths) for (const p of r.pts) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd && p.x > 20) { bd = d; b = p; } } return b; }
+function postFor(g, t) { let b = null, bd = 1e9; for (const r of M(g).paths) for (const p of r.pts) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd && p.x > 20 && !(r.dark || []).some(z => p.d > z[0] && p.d < z[1])) { bd = d; b = p; } } return b; }
 const groundOf = (g, pad) => GROUND[M(g).ground[pad]];
 const costOf = (g, pad, kind) => Math.round(TOWERS[kind].cost * groundOf(g, pad).cost / 5) * 5;
 const ended = g => g.over || g.won;
 const earn = (g, n) => g.mode === 'chest' ? 0 : (g.gold += n, n);
-function build(g, pad, kind) { if (ended(g) || !TOWERS[kind] || !M(g).pads[pad] || towerAt(g, pad)) return null; const c = costOf(g, pad, kind); if (g.gold < c) return null; g.gold -= c; g.ev.push('build'); return addTower(g, pad, kind, 1, 0, c, {}); }
+function build(g, pad, kind) { if (ended(g) || !TOWERS[kind] || !M(g).pads[pad] || towerAt(g, pad) || padShut(g, pad)) return null; const c = costOf(g, pad, kind); if (g.gold < c) return null; g.gold -= c; g.ev.push('build'); return addTower(g, pad, kind, 1, 0, c, {}); }
 function addTower(g, pad, kind, lv, br, spent, abs) {
   const [x, y] = M(g).pads[pad], t = { id: g.uid++, pad, kind, lv, br, spent, ab: { ...abs }, x, y, cool: 0, aux: 6, shots: 0, aim: Math.PI, kick: 0, born: g.time, buff: 0, stun: 0, out: false, shellT: 8 };
   g.towers.push(t); retune(g); g.units.forEach(u => { if (u.tower === t) u.hp = u.max; }); return t;
@@ -176,23 +134,23 @@ function sell(g, t) { if (ended(g) || !g.towers.includes(t)) return; g.gold += r
 function retune(g) {
   const reach = s => statOf(s).range * groundOf(g, s.pad).range * (g.storm ? .8 : 1);
   for (const t of g.towers) { t.buff = t.haste = t.maps = 0; t.lit = t.kind === 'command'; t.pow = groundOf(g, t.pad).pow * (g.gas && M(g).ground[t.pad] !== 'high' ? .7 : 1); if (t.kind !== 'command') for (const s of g.towers) if (s.kind === 'command' && !(s.stun > 0) && Math.hypot(s.x - t.x, s.y - t.y) <= reach(s)) { t.lit = true; t.buff = Math.max(t.buff, statOf(s).buff * groundOf(g, s.pad).pow); t.haste = Math.max(t.haste, abil(s, 'haste')); t.maps = Math.max(t.maps, abil(s, 'maps')); } }
-  for (const t of g.towers) t.rm = (1 + t.maps) * groundOf(g, t.pad).range * (M(g).dark && !t.lit ? .82 : 1) * (g.storm ? .8 : 1);
+  for (const t of g.towers) t.rm = (1 + t.maps) * groundOf(g, t.pad).range * sight(g, t);
   for (const t of g.towers) if (t.kind === 'dugout') { const n = 3 + abil(t, 'men'); let have = g.units.filter(u => u.tower === t).length; while (have < n) g.units.push({ id: g.uid++, tower: t, slot: have++, x: t.x, y: t.y, hp: 1e9, foe: null, dead: 0, hit: 0, face: -1 }); }
   for (const u of g.units) if (u.tower) { const s = statOf(u.tower), p = postFor(g, u.tower), o = [[0, -14], [-16, 8], [16, 10], [-24, -10], [24, -8], [0, 20]][u.slot]; u.hx = p.x + o[0]; u.hy = p.y + o[1]; u.max = s.hp * u.tower.pow; u.hp = Math.min(u.hp, u.max); u.dmg = s.dmg * u.tower.pow * (1 + u.tower.buff) * (1 + abil(u.tower, 'drill')); u.tough = s.tough || 1; u.pierce = s.pierce || 0; u.regen = 1 + abil(u.tower, 'heal'); u.reach = 72 * u.tower.rm * s.range / 100; }
 }
 const bonusOf = g => g.next == null || g.mode === 'chest' ? 0 : Math.round(g.next * 1.6);
 function callWave(g) {
-  const goal = MODES[g.mode].goal; if (ended(g) || g.queue.length || (goal && g.wave >= goal)) return 0; const bonus = bonusOf(g); g.gold += bonus; g.wave++; g.storm = !!M(g).storm && g.wave % 3 === 0; g.gas = !!M(g).gas && g.wave % 2 === 0; retune(g); g.next = null;
-  g.queue = makeWave(g.wave, M(g).stars).map(q => ({ type: q.type, p: lane(M(g), q.type, q.p), t: g.time + .4 + q.t }));
+  const goal = goalOf(g); if (ended(g) || g.queue.length || (goal && g.wave >= goal)) return 0; const bonus = bonusOf(g); g.gold += bonus; g.wave++; g.storm = !!M(g).storm && g.wave % 3 === 0; g.gas = !!M(g).gas && g.wave % 2 === 0; waveRules(g); retune(g); g.next = null;
+  g.queue = waveOf(g, g.wave).map(q => ({ type: q.type, p: lane(M(g), q.type, q.p, g.wave), t: g.time + .4 + q.t }));
   for (const t of g.towers) { const m = (statOf(t).mint || 0) + abil(t, 'bonds'); if (m && earn(g, m)) { g.fx.push({ k: 'text', x: t.x, y: t.y - 50, s: '+' + m, t: 1.2 }); } }
   if (g.wave === 1) g.t0 = g.time; g.ev.push('wave'); return bonus;
 }
 function spawn(g, type, p, d = -10, w = Math.max(1, g.wave), free = false) { const F = FOES[type], hp = F.hp * M(g).hp * DIFFS[g.diff].hp * (MODES[g.mode].hp ? MODES[g.mode].hp * (M(g).blitz || 1) : 1) * (g.team || 1) * hpScale(g, w); const road = F.fly ? M(g).air : M(g).paths[p]; g.foes.push({ id: g.uid++, type, road, p, d, off: F.boss || F.r > 15 ? (F.fly ? (g.uid * 37 % 90) - 45 : 0) : (g.uid * 37 % 21) - 10, hp, max: hp, armor: F.armor, slow: 0, slowT: 0, slowV: 0, stun: 0, burn: 0, burnT: 0, vuln: 0, vulnT: 0, calm: 0, pushed: 0, w, free, held: null, x: -60, y: -60, a: 0, atkT: 0, healT: 1, bombT: 3, flash: 0 }); }
 // A raid another player paid to send here.
-function raid(g) { if (ended(g) || !g.wave) return false; for (let i = 0; i < 6; i++) g.queue.push({ type: i === 5 && g.wave > 4 ? 'plate' : 'runner', p: lane(M(g), 'runner', i), t: g.time + .5 + i * .45, free: true }); g.queue.sort((a, b) => a.t - b.t); return true; }
+function raid(g) { if (ended(g) || !g.wave) return false; for (let i = 0; i < 6; i++) g.queue.push({ type: i === 5 && g.wave > 4 ? 'plate' : 'runner', p: lane(M(g), 'runner', i, g.wave), t: g.time + .5 + i * .45, free: true }); g.queue.sort((a, b) => a.t - b.t); return true; }
 function cast(g, spell, x, y) {
   if (ended(g) || !(spell in g.cd) || g.cd[spell] > 0) return false;
-  if (spell === 'blow') { if (!M(g).blow || g.gold < BLOW) return false; g.gold -= BLOW; g.cd.blow = 60; g.blown = 6; for (const f of g.foes) { const z = f.road.span; if (z && f.hp > 0 && f.d > z[0] - 10 && f.d < z[1] + 10) hurt(g, f, FOES[f.type].boss ? f.max * .25 : f.max * 9, 1); } for (const p of M(g).paths) { const q = pointAt(p, (p.span[0] + p.span[1]) / 2); for (const o of [-24, 0, 24]) g.fx.push({ k: 'blast', x: q.x + o, y: q.y, r: 52, t: .8 }); } g.ev.push('boom'); return true; }
+  if (spell === 'blow') return pull(g);
   if (spell === 'rain') { g.cd.rain = 45; for (let i = 0; i < 9; i++) shell(g, x + Math.cos(i * 2.4) * i * 7, y + Math.sin(i * 2.4) * i * 6, .5 + i * .14, 26 * Math.pow(1.11, g.wave), 48); }
   else { g.cd.help = 22; const b = 1 + g.wave * .22; for (const s of [-1, 1]) g.units.push({ id: g.uid++, tower: null, temp: 16, hx: x + s * 13, hy: y + s * 5, x: x + s * 13, y: y + s * 5, hp: 50 * b, max: 50 * b, dmg: 7 * b, tough: 1, pierce: 0, regen: 1, foe: null, dead: 0, hit: 0, face: -1 }); }
   g.ev.push(spell); return true;
@@ -202,14 +160,14 @@ const shell = (g, x, y, delay, dmg, r) => g.rain.push({ x, y, t: g.time + delay,
 // pierce: 0 feels all the armor, 1 ignores it. Shredded armor can go below zero, and then every hit does more.
 const BARE = -.3;
 function hurt(g, f, dmg, pierce, by) {
-  if (f.hp <= 0) return; f.hp -= dmg * (1 - f.armor * (f.armor > 0 ? 1 - pierce : 1)) * (1 + (f.vulnT > 0 ? f.vuln : 0)); f.flash = .08;
+  if (f.hp <= 0) return; f.hp -= dmg * (1 - f.armor * (f.armor > 0 ? 1 - pierce : 1)) * (1 + (f.vulnT > 0 ? f.vuln : 0)) * (f.lit ? 1.5 : 1); f.flash = .08;
   if (f.hp <= 0) {
     const F = FOES[f.type], pay = f.free ? 0 : earn(g, F.gold + (by ? abil(by, 'bounty') : 0)); g.kills++;
     g.fx.push({ k: 'pop', x: f.x, y: f.y, t: .65, type: f.type, seed: f.id }, ...(pay ? [{ k: 'text', x: f.x, y: f.y - 16, s: '+' + pay, t: .8 }] : [])); g.ev.push(F.wheels || F.fly ? 'boom' : 'pop');
     if (F.cargo) for (let i = 0; i < F.cargo; i++) spawn(g, 'infantry', f.p, Math.max(0, f.d - i * 12), f.w, f.free);
   }
 }
-const canHit = (f, who) => f.hp > 0 && f.d > 0 && !f.under && !(who === 'ground' && FOES[f.type].fly) && !(who === 'air' && !FOES[f.type].fly);
+const canHit = (f, who) => f.hp > 0 && f.d > 0 && !f.under && !f.mist && !(who === 'ground' && FOES[f.type].fly) && !(who === 'air' && !FOES[f.type].fly);
 const near = (g, x, y, r, who) => g.foes.filter(f => canHit(f, who) && Math.hypot(f.x - x, f.y - y) <= r);
 const left = f => f.road.len - f.d, lead = list => list.reduce((a, b) => !a || left(b) < left(a) ? b : a, null);
 const daze = (f, s) => { if (FOES[f.type].boss || f.calm > 0) return; f.stun = s; f.calm = s * 2; }; // on their feet at least half the time, however many towers stun
@@ -219,7 +177,7 @@ function step(g, dt) {
   if (ended(g)) return tickFx(g, dt);
   g.time += dt; g.blown = Math.max(0, g.blown - dt); for (const k in g.cd) g.cd[k] = Math.max(0, g.cd[k] - dt);
   while (g.queue.length && g.queue[0].t <= g.time) { const q = g.queue.shift(); spawn(g, q.type, q.p, -10, undefined, !!q.free); }
-  if (g.wave && !g.queue.length) { if (g.next == null) g.next = MODES[g.mode].gap || 24; g.next -= dt; if (!g.foes.length && g.next > 8) g.next = 8; if (g.next <= 0) { g.next = null; callWave(g); } const goal = MODES[g.mode].goal; if (goal && g.wave >= goal && !g.queue.length) { g.next = 0; if (!g.foes.length) { g.won = true; g.ev.push('won'); return; } } }
+  if (g.wave && !g.queue.length) { if (g.next == null) g.next = MODES[g.mode].gap || 24; g.next -= dt; if (!g.foes.length && g.next > 8) g.next = 8; if (g.next <= 0) { g.next = null; callWave(g); } const goal = goalOf(g); if (goal && g.wave >= goal && !g.queue.length) { g.next = 0; if (!g.foes.length) { g.won = true; g.ev.push('won'); return; } } }
   if (M(g).shelled && g.foes.length && (g.barT -= dt) <= 0) { g.barT = 12; const up = g.towers.filter(t => !(t.stun > 0)); for (let i = 0; i < 2 && up.length; i++) { const t = up.splice(Math.floor(dice(g) * up.length), 1)[0]; t.stun = 3.5; g.fx.push({ k: 'blast', x: t.x, y: t.y - 8, r: 38, t: .6 }); g.ev.push('boom'); } }
   if (g.gas && g.foes.length) for (const u of g.units) if (!(u.dead > 0)) { const h = u.hit; wound(g, u, u.max * .05 * dt / (u.tough || 1)); u.hit = h; }
   const officers = g.foes.filter(f => FOES[f.type].rally);
@@ -231,11 +189,12 @@ function step(g, dt) {
     if (F.bomb && f.d > 30 && (f.bombT -= dt) <= 0) { const t = g.towers.filter(t => t.stun <= 0 && Math.hypot(t.x - f.x, t.y - f.y) < 125).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0]; f.bombT = t ? F.bomb : .5; if (t) { t.stun = 3; g.fx.push({ k: 'blast', x: t.x, y: t.y - 8, r: 34, t: .5 }); g.ev.push('boom'); } }
     if (f.held && (f.held.dead > 0 || f.held.hp <= 0 || f.held.foe !== f)) f.held = null;
     if (f.stun > 0) {} else if (f.held) { if ((f.atkT -= dt) <= 0) { f.atkT = 1; wound(g, f.held, F.atk * (1 + g.wave * .11)); } }
-    else { let sp = F.sp; if (officers.length && !F.rally && !F.fly && officers.some(o => Math.hypot(o.x - f.x, o.y - f.y) < 90)) { sp *= 1.35; f.fast = true; } else f.fast = false; const go = sp * (1 - Math.min(.76, Math.max(f.slow, f.slowT > 0 ? f.slowV : 0))) * dt, z = f.road.span; if (!(g.blown > 0 && z && f.d < z[0] && f.d + go >= z[0] - 6)) f.d += go; }
+    else { let sp = F.sp; if (officers.length && !F.rally && !F.fly && officers.some(o => Math.hypot(o.x - f.x, o.y - f.y) < 90)) { sp *= 1.35; f.fast = true; } else f.fast = false; const go = sp * (1 - Math.min(.76, Math.max(f.slow, f.slowT > 0 ? f.slowV : 0))) * paceOf(g, f) * dt; if (!barred(g, f, go)) f.d += go; }
     f.slowed = f.slow > 0 || f.slowT > 0; f.slow = 0; if (F.dig) { const k = f.d / f.road.len; f.under = k > .28 && k < .5; }
     const p = pointAt(f.road, f.d); f.x = p.x - Math.sin(p.a) * f.off; f.y = p.y + Math.cos(p.a) * f.off; f.a = p.a;
     if (f.d >= f.road.len) { f.hp = 0; const c = Math.min(g.lives, F.cost || 1); g.lives -= c; g.ev.push('leak'); g.log.push([c, f.type]); g.fx.push({ k: 'leak', x: 0, y: 0, t: .5 }); }
   }
+  stepRules(g, dt);
   for (const p of g.puddles) { p.t -= dt; for (const f of near(g, p.x, p.y, p.r, 'ground')) { hurt(g, f, p.dmg * dt, 1); f.flash = 0; } } g.puddles = g.puddles.filter(p => p.t > 0);
   for (const t of g.towers) stepTower(g, t, dt);
   let turn = false; for (const t of g.towers) if (t.kind === 'command' && t.out !== t.stun > 0) { t.out = t.stun > 0; turn = true; } if (turn) retune(g);
@@ -301,7 +260,9 @@ const clockOf = g => g.time - (g.t0 || 0) + (g.max - g.lives) * 10;
 // ---------- a simple computer player, used for the practice bots and for balance tests ----------
 function autoPlay(g, plan) {
   if (ended(g)) return; if (g.mode === 'speed' && g.wave && g.lives > 6 && g.foes.length < 4) callWave(g); const m = M(g);
-  if (g.towers.length < Math.min(m.pads.length, 3 + g.wave * plan.grow)) { const k = plan.kinds[g.towers.length % plan.kinds.length], pad = m.rank.find(i => !towerAt(g, i)); if (g.gold >= costOf(g, pad, k)) build(g, pad, k); }
+  const c = g.crate; if (c && g.cd.help === 0) cast(g, 'help', c.x, c.y);
+  const b = trickOf(g); if (b && !b.done && !b.left && g.gold >= b.cost && (b.k === 'mines' ? !g.mines.some(x => x) : b.k === 'relic' ? g.towers.length > 6 : g.foes.filter(f => f.road.spans && f.road.spans.some(z => f.d > z[0] && f.d < z[1])).length > 4)) cast(g, 'blow');
+  if (g.towers.length < Math.min(m.pads.length, crewCap(g), 3 + g.wave * plan.grow)) { const k = plan.kinds[g.towers.length % plan.kinds.length], pad = m.rank.find(i => !towerAt(g, i) && !padShut(g, i)); if (pad != null && g.gold >= costOf(g, pad, k)) build(g, pad, k); }
   else { const t = g.towers.filter(t => t.lv < 4).sort((a, b) => a.lv - b.lv || a.id - b.id)[0]; if (t) upgrade(g, t, t.pad % 2); else for (const o of g.towers) for (const i of [0, 1]) if (abilityCost(o, i) && buyAbility(g, o, i)) return; }
   if (plan.spells && g.cd.rain === 0 && g.foes.length > 6) { const f = lead(g.foes.filter(f => canHit(f, 'ground') && f.d > 250)); if (f) cast(g, 'rain', f.x, f.y); }
 }

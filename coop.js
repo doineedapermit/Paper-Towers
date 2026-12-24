@@ -18,14 +18,14 @@ function advance(T) { const g = T.g; g.gold = 0; g.cd = {}; for (const id in T.c
 function clean(c, T) {
   if (!Array.isArray(c) || !T) return null; const [k, a, b, d] = c, pad = int(a, 0, MAPS[T.pick.map].pads.length - 1);
   if (k === 'b') return pad && own(TOWERS, b) ? [k, a, b] : null; if (k === 'u' || k === 'a') return pad && int(b, 0, 1) ? [k, a, b] : null; if (k === 's') return pad ? [k, a] : null;
-  if (k === 'x') return ['rain', 'help', 'blow'].includes(a) && real(b, -50, W + 50) && real(d, -50, H + 50) ? [k, a, Math.round(b), Math.round(d)] : null; return k === 'w' || k === 'n' ? [k] : null;
+  if (k === 'x') return ['rain', 'help', 'blow'].includes(a) && real(b, -50, sizeOf(MAPS[T.pick.map]).w + 50) && real(d, -50, sizeOf(MAPS[T.pick.map]).h + 50) ? [k, a, Math.round(b), Math.round(d)] : null; return k === 'w' || k === 'n' ? [k] : null;
 }
 function apply(T, who, c) { // the same command on the same tick has the same result everywhere
   const g = T.g, [k, a, b, d] = c;
   if (k === 'j') { if (!T.on.includes(who)) T.on.push(who); if (T.purse[who] == null) { T.purse[who] = share(T.pick, T.on.length); T.cds[who] = freshCd(); } g.team = 1 + HP * (T.on.length - 1); return true; }
   if (k === 'q') { if (T.on.length < 2 || !T.on.includes(who)) return false; T.on = T.on.filter(id => id !== who); g.team = 1 + HP * (T.on.length - 1); return true; }
   if (!T.on.includes(who)) return false; if (k === 'n') { if (!ended(g)) return false; begin(T); return true; } if (ended(g)) return false;
-  if (k === 'w') { if (g.queue.length || (MODES[g.mode].goal && g.wave >= MODES[g.mode].goal)) return false; g.gold = 0; callWave(g); split(T); return true; }
+  if (k === 'w') { if (g.queue.length || (goalOf(g) && g.wave >= goalOf(g))) return false; g.gold = 0; callWave(g); split(T); return true; }
   g.gold = T.purse[who]; g.cd = T.cds[who]; const t = k === 'x' ? null : towerAt(g, a); let ok = false;
   if (k === 'b') { const v = build(g, a, b); if (v) v.owner = who; ok = !!v; } else if (k === 'u') ok = !!t && upgrade(g, t, b); else if (k === 'a') ok = !!t && buyAbility(g, t, b);
   else if (k === 's') { if (t && maySell(T, who, t)) { sell(g, t); ok = true; } } else if (k === 'x') ok = !!cast(g, a, b, d);

@@ -217,7 +217,7 @@ addEventListener('pagehide', () => { if (room) { remember(); room.hide(); } }); 
 const bots = ['Archie', 'Mabel', 'Stan'].map((name, i) => ({ name, plan: PLANS[i], i }));
 function resetBots() { for (const b of bots) Object.assign(b, { g: newGame(pick.map, pick.mode, pick.diff), best: 0, time: null, runs: 1, wait: 0, news: 'Digging in', think: 0, acc: 0 }); }
 resetBots();
-const newsOf = l => `Lost ${l[0]} ${l[0] > 1 ? 'lives' : 'life'} to ${/^[aeiou]/i.test(FOES[l[1]].name) ? 'an' : 'a'} ${FOES[l[1]].name.toLowerCase()}`;
+const newsOf = l => l[2] || `Lost ${l[0]} ${l[0] > 1 ? 'lives' : 'life'} to ${/^[aeiou]/i.test(FOES[l[1]].name) ? 'an' : 'a'} ${FOES[l[1]].name.toLowerCase()}`;
 function stepBots(dt) {
   if (!g.wave && !bots[0].g.wave) return;
   for (const b of bots) {
