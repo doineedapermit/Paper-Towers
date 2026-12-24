@@ -11,7 +11,7 @@ class Land {
   constructor(m, q) { this.m = m; this.q = q; this.look = lookOf(m); this.group = new T.Scene(); this.made = []; const mx = 300;
     this.s = 4; this.x0 = -mx; this.z0 = -360; this.nx = Math.ceil((m.w + mx * 2) / 4) + 1; this.nz = Math.ceil((m.h + 600) / 4) + 1; this.x1 = this.x0 + (this.nx - 1) * 4; this.z1 = this.z0 + (this.nz - 1) * 4; // what is painted
     const ex = max(560, m.h * .9); this.X0 = -ex; this.X1 = m.w + ex; this.Z0 = -m.h * .75 - 220; this.Z1 = m.h * 1.45 + 200; // what is there
-    this.level = this.look.chalk ? -40 : this.look.quay ? -11 : WATER; this.high = m.tide ? 8.2 : 0; this.tide = 0; this.sites = []; this.measure(); }
+    this.level = this.look.chalk ? -40 : this.look.quay ? -11 : WATER; this.high = m.tide ? 4.9 : 0; this.tide = 0; this.sites = []; this.measure(); }
   // places outside the painted ground are looked up in the mirror
   fold(v, a, b) { const w = b - a; let t = (v - a) % (2 * w); if (t < 0) t += 2 * w; return t > w ? 2 * w - t : t; }
   bil(D, x, z) { const u = min(this.fold(x, this.x0, this.x1) / this.s, this.nx - 1.001), v = min(this.fold(z, this.z0, this.z1) / this.s, this.nz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * this.nx + i; return (D[o] * (1 - a) + D[o + 1] * a) * (1 - b) + (D[o + this.nx] * (1 - a) + D[o + this.nx + 1] * a) * b; }
@@ -49,13 +49,15 @@ class Land {
     for (let j = 0; j < nz; j++) for (let i = 1; i < nx; i++) { const o = j * nx + i; cap[o] = min(cap[o], cap[o - 1] + 5); }
     for (let o = 0; o < nx * nz; o++) { const c = cap[o] + 1; if (H[o] > c - 14) { const k = clamp((H[o] - c + 14) / 28); H[o] = c - 14 + 14 * (1 - (1 - k) * (1 - k)) ; } } yield;
     // building places, headquarters, the road, the shore
+    let flats = null; if (m.tide) { const Q = this.shores.flat(), near = m.low.map(i => { const [x, z] = m.pads[i]; let b = null, d = 1e9; for (const q of Q) { const e = hyp(q.x - x, q.y - z); if (e < d) { d = e; b = q; } } return [{ x, y: z }, { x: b.x, y: b.y }]; }); flats = this.span(near, 90); } // creeks that let the tide in to the low places
     const beach = L.beach || (sea ? (L.marsh ? 14 : 30) : 0), lv = this.level, clay = !sea || m.ice;
     for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) { const x = x0 + i * s, z = z0 + j * s, o = j * nx + i, rd = road[o], w = wet[o], sh = w - 37; let h = H[o], hq = hyp(hx - x, (hz - z) * 1.1);
         if (pd[o] < 66) m.pads.forEach((p, k) => { const d = hyp(p[0] - x, p[1] - z); if (d < 66) { const t = this.padH[k], up = m.ground[k] === 'high'; h = lerp(h, t, up ? ease(55, 41, d + (noise(x * .09, z * .09, 6) - .5) * 5) : ease(60, 37, d)); } }); if (hq < 130) h = lerp(h, 1, ease(120, 74, hq));
+        if (flats) { if (h < .4 && sh > beach) h = .4; h = lerp(h, min(h, -2.7), ease(64, 38, flats[o] + (noise(x * .05, z * .05, 7) - .5) * 16)); }
         const lip = sin(clamp((rd - 18) / 9) * PI) * 1.2 - (1 - ease(10, 20, rd)) * .7, rk = ease(34, 21, rd); h = lerp(h, 0, rk) + lip * (sea && sh < 12 ? .3 : 1);
         if (this.river) { h += (h + 1 > 0 ? -(h - .3) : 0) * ease(74, 46, w) * .85; h = lerp(h, -15 + noise(x * .05, z * .05, 3) * 3, ease(44, 27, w)); }
         else if (sea) { if (m.ice) { h = lerp(h, -2.2, ease(26, 2, sh)); } else if (L.chalk) { h = sh > 0 ? lerp(-22, h + 2.5 * ease(22, 5, sh), ease(0, 9, sh)) : lerp(-22, lv - 9, ease(0, -14, sh)); } else if (L.quay) { h = sh > 5 ? h : lerp(max(h, .6), lv - 12, ease(5, -2, sh)); }
-          else { if (sh > 0) { const p = lv + sh * (6.4 / beach); h = lerp(min(p, h), h, max(ease(beach * .75, beach * 1.35, sh), m.wade ? 0 : ease(36, 24, rd))); } else h = lv - min(5, -sh * .2) - ease(0, 110, -sh) * 13; if (m.wade && rd < 46 && sh < 40) h = max(h, lerp(-60, sh > 0 ? h : lv - 2.6 + sh * .02, ease(50, 14, rd))); } }
+          else { if (sh > 0) { const p = lv + sh * (6.4 / beach); h = lerp(min(p, h), h, max(ease(beach * .75, beach * 1.35, sh), m.wade ? 0 : ease(36, 24, rd))); } else h = lv - min(5, -sh * .2) - ease(0, 110, -sh) * 13; if (m.wade && rd < 46 && sh < 40) h = max(h, lerp(-60, sh > 0 ? h : lv - 1.4 + sh * .035, ease(50, 14, rd))); } }
         H[o] = h; } if (j % 90 === 89) yield; }
     // shell holes
     this.craters = []; const want = L.craters ? L.craters * (m.w + 400) * (m.h + 300) / 15000 : m.chapter === 0 && L.sky !== 'morning' ? 7 * m.w / 960 : 0; m.pads.forEach((p, i) => { if (m.ground[i] === 'front') for (let k = 0; k < 5; k++) { const a = r() * 6.28, d = 47 + r() * 14, x = p[0] + cos(a) * d, z = p[1] + sin(a) * d; if (this.bil(road, x, z) > 27 && this.bil(wet, x, z) > 60) this.craters.push([x, z, 7 + r() * 5]); } });
@@ -128,7 +130,7 @@ s*=mix(.85,1.,away);vec3 sn=mix(SNOW1,SNOW2,smoothstep(.3,.7,n1));sn=mix(sn,sn*v
 {float r=smoothstep(64.,46.,t.b+(n2-.5)*10.);c=mix(c,vec3(.86,.85,.80)*(.88+n3*.16),r);grass*=1.-r;}
 #endif
 #if defined(SEA)&&!defined(CHALK)&&!defined(QUAY)
-{float b=smoothstep(uB*1.25+37.,uB*.72+37.,t.b+(n1-.5)*uB*.9);vec3 sa=mix(K[8],K[8]*1.09,n1)*(.95+n3*.09);c=mix(c,sa,b);grass*=1.-b;H=mix(H,n3*.25+sin(t.b*.55+n1*9.)*.25,b);}
+{float b=smoothstep(uB*1.25+37.,uB*.72+37.,t.b+(n1-.5)*uB*.9);b=max(b,smoothstep(-.7,-1.7,t.r));vec3 sa=mix(K[8],K[8]*1.09,n1)*(.95+n3*.09);c=mix(c,sa,b);grass*=1.-b;H=mix(H,n3*.25+sin(t.b*.55+n1*9.)*.25,b);}
 #endif
 #ifdef QUAY
 {float b=smoothstep(84.,64.,t.b);vec2 q=p/vec2(15.,11.);q.x+=mod(floor(q.y),2.)*.5;vec2 f=abs(fract(q)-.5);float j=smoothstep(.5,.44,max(f.x,f.y));vec3 pv=mix(vec3(.42,.40,.36),vec3(.60,.57,.51),hh(floor(q))*.6+n3*.3);c=mix(c,mix(pv*.62,pv,j),b*.9);grass*=1.-b;H=mix(H,j*.8+n3*.2,b);}
@@ -155,7 +157,7 @@ if(k.g>.01){
 #ifdef DESERT
 float sw=vn(vec2(length(p-hq)*.05,n1*4.));vec3 z=mix(vec3(.43,.29,.16),vec3(.58,.41,.24),smoothstep(.3,.7,n1+.25*sin(n1*40.)*.4));wet=max(wet,k.g*.32);H=mix(H,sin(n1*46.)*.5,k.g);
 #else
-vec3 z=mix(vec3(.215,.165,.115),vec3(.36,.285,.20),n2*.6+n3*.4);wet=max(wet,k.g*smoothstep(.60,.70,n2+n1*.12));
+vec3 z=mix(vec3(.30,.235,.165),vec3(.47,.375,.265),n2*.6+n3*.4);wet=max(wet,k.g*smoothstep(.60,.70,n2+n1*.12));
 #endif
 c=mix(c,z,k.g*.9);grass*=1.-k.g;}
 // building places by kind
@@ -190,7 +192,7 @@ if(k.g>.01){
 #ifdef DESERT
 r=mix(r,vec3(.50,.35,.205)*(.9+n3*.2),k.g*.85);
 #else
-r=mix(r,mix(vec3(.26,.20,.145),vec3(.36,.285,.21),n3),k.g*.88);wet=mix(wet,max(wet,smoothstep(.52,.6,n2)*.8),k.g);
+r=mix(r,mix(vec3(.33,.26,.185),vec3(.47,.38,.28),n3),k.g*.88);wet=mix(wet,max(wet,smoothstep(.52,.6,n2)*.8),k.g);
 #endif
 }
 if(k.a>.01)r=mix(r,uBed*(.88+.16*vn(p*.7)),k.a*.8);c=mix(c,r,road);H=mix(H,n3*.3+n4*.25-rut*.9,road);wet=mix(wet,wet*.5+smoothstep(.66,.74,fb(p*.045+20.))*smoothstep(.5,1.,rut)*.5,road*(1.-k.g));

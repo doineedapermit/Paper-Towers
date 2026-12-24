@@ -38,7 +38,7 @@ for (const k in SKIES) SKIES[k] = { ember: 0, moon: 0, ...SKIES[k] };
 // low, high, spot: colours of open ground. field: how much farmland. snow: how much lies. shape: how the land rises. rise: how far from a road it starts to.
 // road is always paler and calmer than the people who walk on it.
 const T = [
-  { shape: 'roll', amp: 34, rise: 120, low: 0x66743c, high: 0x92904f, spot: 0x506638, field: 1, crops: [0x7d5e44, 0x94714f, 0xad955a, 0xc4ac70, 0x56733f, 0x7d9150], dirt: 0x8d7753, road: [0xae966f, 0xcdb68e], rock: [0x7f7768, 0xa39a86], grass: 1, flowers: ['#bd2f1e', '#a8261a', '#d8c98a'], trees: { oak: 5, bush: 4, poplar: 1 }, woods: .34, hedge: .8, rim: 90, sky: 'day' },
+  { shape: 'roll', amp: 34, rise: 120, low: 0x66743c, high: 0x92904f, spot: 0x506638, field: 1, crops: [0x7d5e44, 0x94714f, 0xad955a, 0xc4ac70, 0x63753f, 0x86924f], dirt: 0x8d7753, road: [0xae966f, 0xcdb68e], rock: [0x7f7768, 0xa39a86], grass: 1, flowers: ['#bd2f1e', '#a8261a', '#d8c98a'], trees: { oak: 5, bush: 4, poplar: 1 }, woods: .34, hedge: .8, rim: 90, sky: 'day' },
   { shape: 'peaks', amp: 96, rise: 92, low: 0x8a8a78, high: 0xa19f8c, spot: 0x6f7a5c, snow: 1, dirt: 0x8f8676, road: [0xa6957c, 0xc4b296], rock: [0x6c7480, 0xa8abae], grass: 0, trees: { spruce: 6, rockpine: 1 }, woods: .62, rim: 170, sky: 'alpine' },
   { shape: 'roll', amp: 27, rise: 110, low: 0x757a48, high: 0xa09655, spot: 0x5f6d40, dirt: 0x77654b, road: [0xa59271, 0xc3b08a], rock: [0x76746a, 0x9d9a8c], grass: 1, flowers: ['#d8d3b4', '#c9b25a'], trees: { birch: 6, pine: 2, bush: 1 }, woods: .5, rim: 50, sky: 'overcast' },
   { shape: 'dunes', amp: 30, rise: 90, low: 0xb8935f, high: 0xd3b47f, spot: 0xa98452, dirt: 0xa98555, road: [0xc3a274, 0xdec197], rock: [0x8f6847, 0xc09a6c], grass: 0, trees: { scrub: 3, thorn: 1 }, woods: .1, rim: 60, sky: 'desert' },
@@ -53,7 +53,7 @@ const L = {
   bridge: { trees: { autumn: 5, oak: 2, poplar: 2, bush: 3 }, low: 0x6f713a, high: 0x99904d, extra: ['hay'] },
   aubin: { sky: 'golden', trees: { oak: 4, poplar: 3, bush: 3 }, low: 0x62773b, extra: ['vines', 'shrine'], hedge: .6 },
   farms: { low: 0x86833f, high: 0xb5a45c, crops: [0x9a7850, 0xab875b, 0xb99f58, 0xd3ba74, 0x6f8646, 0x93a052], extra: ['hay', 'hay', 'cart'], trees: { poplar: 3, oak: 3, bush: 3 } },
-  sunken: { sky: 'thaw', low: 0x5a673a, high: 0x7d7e48, dirt: 0x5f4e39, road: [0x8d785a, 0xaa9672], field: .45, trees: { willow: 4, oak: 2, bush: 3 }, extra: ['reeds'], bank: 1 },
+  sunken: { sky: 'thaw', crops: [0x7a5f48, 0x8d7252, 0x9d8a58, 0xb0a06a, 0x62703f, 0x7c8450], low: 0x5a673a, high: 0x7d7e48, dirt: 0x5f4e39, road: [0x8d785a, 0xaa9672], field: .45, trees: { willow: 4, oak: 2, bush: 3 }, extra: ['reeds'], bank: 1 },
   orchard: { low: 0x66803b, high: 0x92a04f, orchard: [215, 175, 745, 365], woods: .16, sky: 'morning', field: .6, flowers: ['#f0e2d8', '#e8c3c0', '#e4dcc0'], bloom: 1.6, extra: ['fence'] },
   night: { ...NIGHT, field: .7, extra: ['line', 'lamps'], line: [[-200, 60], [300, 20], [640, 40], [1200, -30]] },
   chateau: { sky: 'golden', low: 0x5e7639, high: 0x8c964d, trees: { oak: 6, poplar: 2, bush: 2 }, woods: .46, field: .45, extra: ['garden'] },
@@ -95,9 +95,9 @@ const L = {
   siege: { low: 0x6a6046, high: 0x8c7f5e, extra: ['gun', 'line', 'trench', 'wire'], sky: 'leaden', craters: .7 },
   spring: { low: 0x6b6e42, high: 0x909066, spot: 0x586a3c, trees: { snag: 4, bush: 3, birch: 1 }, grass: .8, craters: .6, extra: ['line', 'trench', 'wire', 'tanks'], sky: 'misty', flowers: ['#d8d3b4', '#c43221'] },
   noman: { sky: 'embers', low: 0x665a49, high: 0x86755f, road: [0xab9778, 0xcab694], craters: 1.3, extra: ['line', 'wire', 'tanks', 'wire'] },
-  hinden: { sky: 'mudrain', low: 0x5a5547, high: 0x7c745f, extra: ['line', 'bunkers', 'trench', 'wire', 'teeth'], craters: 1 },
-  city: { town: 1, amp: 8, low: 0x7b7262, high: 0x9a907e, spot: 0x6b6a52, dirt: 0x71675a, road: [0xb0a590, 0xcfc4ae], craters: .25, sky: 'smoke', woods: .14, trees: { snag: 2, oak: 1, bush: 2 }, extra: ['rubble'], rim: 10 },
-  last: { sky: 'embers', low: 0x6a5e45, high: 0x8d7a5c, spot: 0x5f6340, road: [0xab9778, 0xcab694], craters: 1.1, extra: ['line', 'wire', 'tanks', 'trench', 'graves'] },
+  hinden: { sky: 'mudrain', low: 0x5a5547, high: 0x7c745f, extra: ['gun', 'line', 'bunkers', 'trench', 'wire', 'teeth'], craters: 1 },
+  city: { town: 1, amp: 8, low: 0x7b7262, high: 0x9a907e, spot: 0x6b6a52, dirt: 0x71675a, road: [0xb0a590, 0xcfc4ae], craters: .25, sky: 'smoke', woods: .14, trees: { snag: 2, oak: 1, bush: 2 }, extra: ['gun'], rim: 10 },
+  last: { sky: 'embers', low: 0x6a5e45, high: 0x8d7a5c, spot: 0x5f6340, road: [0xab9778, 0xcab694], craters: 1.1, extra: ['gun', 'line', 'wire', 'tanks', 'trench', 'graves'] },
 };
 const looks = new Map();
 const lookOf = m => { let l = looks.get(m.id); if (!l) looks.set(m.id, l = { flowers: [], crops: [0, 0, 0, 0, 0, 0], field: 0, snow: 0, craters: 0, hedge: 0, extra: [], beach: 0, bloom: 1, sand: 0xc9b283, ...T[m.chapter], ...L[m.id] }); return l; };
