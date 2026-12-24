@@ -10,10 +10,6 @@ A World War One tower defense race for up to four friends. Plain HTML, CSS and J
 | `net.js` | Rooms: lobby, live boards, raids |
 | `config.js` | Where online play connects |
 
-## Turning on online play
+## Online play
 
-Without this step the game works solo against bots, and rooms only link tabs in one browser.
-
-1. Create a Supabase project for this game. It needs no tables.
-2. In Realtime Settings, check that Realtime and public access to channels are on.
-3. Put the Project URL and the **publishable** key in `config.js`. Both are safe to publish. Never put a secret key there.
+`config.js` holds the Supabase Project URL and publishable key. Both are safe to publish. Never put a secret key there. The game only uses Realtime broadcast, so the project needs no tables.
