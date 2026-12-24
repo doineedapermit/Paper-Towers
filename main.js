@@ -229,7 +229,7 @@ function brief() {
   const i = pick.map, m = MAPS[i], M2 = MODES[pick.mode], goal = goalOf(pick), b = bestOf(m, pick.mode, pick.diff, pick.co), ok = isOpen(i), hard = m.stars || 1, no = noOf(i);
   $('mapNo').textContent = `Battle ${no} of ${MAPS.length}`; $('mapHard').innerHTML = `Difficulty ${hard} of 8`; $('mapName').textContent = m.name; $('mapNote').textContent = m.note.replace(/\.?$/, '.');
   $('mapGoal').textContent = !ok ? `Not open yet. Win battle ${Math.max(1, no - 3)} or a later one first.` : M2.campaign ? `Hold out for ${goal} waves. Keep 9 lives for three medals, 5 for two.` : M2.hint;
-  $('mapBest').innerHTML = `<div><dt>Best wave</dt><dd>${b.wave ? goal ? `${b.wave} of ${goal}` : b.wave : 'None yet'}</dd></div>` + (M2.campaign ? `<div><dt>Medals</dt><dd aria-label="${b.medals || 0} of 3">${disc(b.medals || 0)}</dd></div>` : b.time != null ? `<div><dt>Best time</dt><dd>${mmss(b.time)}</dd></div>` : '');
+  $('mapBest').innerHTML = `<div><dt>Best wave</dt><dd>${b.wave ? goal ? `${Math.min(b.wave, goal)} of ${goal}` : b.wave : 'None yet'}</dd></div>` + (M2.campaign ? `<div><dt>Medals</dt><dd aria-label="${b.medals || 0} of 3">${disc(b.medals || 0)}</dd></div>` : b.time != null ? `<div><dt>Best time</dt><dd>${mmss(b.time)}</dd></div>` : '');
   $('fMode').lastChild.textContent = M2.name; $('fDiff').lastChild.textContent = DIFFS[pick.diff].name; $('fMode').title = M2.hint; const cv = $('mapPic'); if (cv.offsetParent && cv.dataset.at !== String(i)) { cv.dataset.at = i; mini(cv, i, 240); clearTimeout(picT); picT = setTimeout(() => { if (cv.dataset.at === String(i)) mini(cv, i, 400); }, 120); }
 }
 function menu(k) { // the list behind Mode and Difficulty
