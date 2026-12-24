@@ -65,15 +65,15 @@ function draw(c, q, ui, who, cam, run, real) {
 }
 
 // ---------- Automatic: measure real frames and step down, or once up again ----------
-const meter = { l: new Float32Array(48), n: 0, skip: 20, bad: 0, good: 0, from: 0, capped: false, tried: false, slow: 0,
-  wait() { this.n = 0; this.skip = Math.max(this.skip, 12); },
-  tick(ms) {
-    if (pick !== 'auto' || document.hidden) return; if (this.skip > 0) { this.skip--; return; } if (ms > 400) return; this.l[this.n++] = ms; if (this.n < 48) return; this.n = 0; this.l.sort(); const mid = this.l[24], most = this.l[40], limit = this.capped ? 45 : 23;
+const meter = { l: new Float32Array(48), n: 0, sum: 0, skip: 1200, last: 0, bad: 0, good: 0, from: 0, capped: false, tried: false, slow: 0,
+  wait() { this.n = this.sum = 0; this.skip = Math.max(this.skip, 700); },
+  tick(ms) { // looks at about a second at a time, and at less detail when even that is only a few pictures
+    if (pick !== 'auto' || document.hidden) return; if (this.skip > 0) { this.skip -= Math.min(ms, 250); return; } const hitch = ms > 300 && this.last < 150; this.last = ms; if (hitch) return; this.l[this.n++] = Math.min(ms, 999); this.sum += ms; if (this.n < 48 && !(this.sum > 2200 && this.n > 4)) return; const N = this.n; this.n = this.sum = 0; const l = this.l.subarray(0, N).sort(), mid = l[N >> 1], most = l[Math.min(N - 1, N * .85 | 0)], limit = this.capped ? 45 : 23;
     if (this.from) { if (Math.abs(mid - 33.3) < 1.2 && Math.abs(this.from - 33.3) < 1.2 && most < 37) { this.capped = true; this.set(rung - 1); this.from = 0; return; } this.from = 0; } // less work changed nothing: this device shows 30 pictures a second on purpose
-    if (mid > limit) { this.good = 0; if (++this.bad >= (mid > 40 ? 1 : 2)) { this.bad = 0; if (rung < RUNGS.length - 1) { this.from = mid; if (this.tried) this.stay = true; this.set(rung + (mid > 48 ? 2 : 1)); } else if (mid > 55) { if (++this.slow >= 4) giveUp('3D is too slow on this device, so the battle goes on in simple 2D.'); else this.bad = 1; } } }
+    if (mid > limit) { this.good = 0; if (++this.bad >= (mid > 40 ? 1 : 2)) { this.bad = 0; if (rung < RUNGS.length - 1) { this.from = mid; if (this.tried) this.stay = true; this.set(rung + (mid > 90 ? 3 : mid > 48 ? 2 : 1)); } else if (mid > 55) { if (++this.slow >= (mid > 150 ? 2 : 4)) giveUp('3D is too slow on this device, so the battle goes on in simple 2D.'); else this.bad = 1; } } }
     else { this.bad = this.slow = 0; if (rung && !this.stay && !this.capped && most < 18.5 && ++this.good >= 30) { this.good = 0; this.tried = true; this.set(rung - 1); } }
   },
-  set(n) { rung = Math.max(0, Math.min(RUNGS.length - 1, n)); this.skip = 40; this.n = 0; saved.rung = rung; save(); } };
+  set(n) { rung = Math.max(0, Math.min(RUNGS.length - 1, n)); this.skip = 900; this.n = this.sum = 0; saved.rung = rung; save(); } };
 
 function choose(k) { if (!LEVELS[k]) return; pick = saved.pick = k; saved.told = 1; save(); meter.bad = meter.good = meter.slow = 0; meter.capped = meter.tried = meter.stay = false; meter.wait(); if (k !== 'flat') { dead = false; lost = 0; if (!able) { able = null; probe(); } if (!able) word = 'This browser cannot show 3D, so battles use the simple 2D map.'; else if (k === 'auto' && soft) word = 'This device has no graphics card to draw 3D with, so battles use the simple 2D map.'; meanwhile = !V; } }
 $('veilSkip').onclick = () => { meanwhile = true; };
