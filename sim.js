@@ -167,8 +167,14 @@ const abilityCost = (t, i) => { const a = t.lv === 4 && statOf(t).ab[i]; return 
 function buyAbility(g, t, i) { if (!pay(g, t, abilityCost(t, i) ?? null)) return false; const k = statOf(t).ab[i].k; t.ab[k] = (t.ab[k] || 0) + 1; retune(g); return true; }
 const refund = t => Math.floor(t.spent * .7);
 function sell(g, t) { if (ended(g) || !g.towers.includes(t)) return; g.gold += refund(t); g.towers = g.towers.filter(o => o !== t); g.units = g.units.filter(u => u.tower !== t); g.foes.forEach(f => f.held = null); retune(g); g.ev.push('sell'); }
+const postReach = (g, pad, st) => st.range * groundOf(g, pad).range * (g.storm ? .8 : 1);
+// What a command post with these stats would boost from this pad. Boosts do not add up: a tower takes the best one it gets.
+function boosts(g, pad, st) {
+  const P = M(g).pads, [x, y] = P[pad], r = postReach(g, pad, st), buff = st.buff * groundOf(g, pad).pow, inside = i => i !== pad && Math.hypot(P[i][0] - x, P[i][1] - y) <= r, posts = g.towers.filter(s => s.kind === 'command' && s.pad !== pad && !(s.stun > 0));
+  return { x, y, r, buff, pads: P.map((_, i) => i).filter(i => inside(i) && !towerAt(g, i) && !lost(g, i)), towers: g.towers.filter(t => t.kind !== 'command' && inside(t.pad)).map(t => ({ t, other: Math.max(0, ...posts.filter(s => Math.hypot(s.x - t.x, s.y - t.y) <= postReach(g, s.pad, statOf(s))).map(s => statOf(s).buff * groundOf(g, s.pad).pow)) })) };
+}
 function retune(g) {
-  const reach = s => statOf(s).range * groundOf(g, s.pad).range * (g.storm ? .8 : 1);
+  const reach = s => postReach(g, s.pad, statOf(s));
   for (const t of g.towers) { t.buff = t.haste = t.maps = 0; t.lit = t.kind === 'command'; t.pow = groundOf(g, t.pad).pow * (g.gas && M(g).ground[t.pad] !== 'high' ? .7 : 1); if (t.kind !== 'command') for (const s of g.towers) if (s.kind === 'command' && !(s.stun > 0) && Math.hypot(s.x - t.x, s.y - t.y) <= reach(s)) { t.lit = true; t.buff = Math.max(t.buff, statOf(s).buff * groundOf(g, s.pad).pow); t.haste = Math.max(t.haste, abil(s, 'haste')); t.maps = Math.max(t.maps, abil(s, 'maps')); } }
   for (const t of g.towers) t.rm = (1 + t.maps) * groundOf(g, t.pad).range * sight(g, t);
   for (const t of g.towers) if (t.kind === 'dugout') { const n = 3 + abil(t, 'men'); let have = g.units.filter(u => u.tower === t).length; while (have < n) g.units.push({ id: g.uid++, tower: t, slot: have++, x: t.x, y: t.y, hp: 1e9, foe: null, dead: 0, hit: 0, face: -1 }); }

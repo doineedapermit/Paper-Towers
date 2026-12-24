@@ -58,19 +58,19 @@ function look1() { const all = near1(), b = $('bLook'); if (b.dataset.all === St
 // ---------- the ring: build and upgrade right on the map ----------
 let items = [], ringKey = '', armed = -1, touch = false, spot = null; // spot: where the ring is tied to the world, and how much room it needs
 const describe = (t, s) => ({ flame: () => `${s.dps} burn damage a second`, wire: () => `slows ${pc(s.slow)}, ${s.dps} damage a second`, command: () => `+${pc(s.buff)} damage to towers in range`, dugout: () => `${s.hp} health and ${s.dmg} damage per soldier`, mg: () => `${Math.round(s.dmg / s.rate)} damage a second` }[t.kind] || (() => `${s.dmg} damage every ${s.rate}s`))();
-const close = () => { ui.pad = ui.sel = null; ui.r = 0; armed = -1; ring(); };
+const close = () => { ui.pad = ui.sel = ui.boost = null; ui.r = 0; armed = -1; ring(); };
 function ring(force) {
   const t = ui.sel, k = t ? ['t', t.id, t.lv, Object.values(t.ab), sw, sh].join() : ui.pad != null ? 'p' + [ui.pad, sw, sh] : ''; if (k === ringKey && !force) return place(); ringKey = k; armed = -1; const el = $('ring'); el.textContent = ''; items = []; spot = null; $('app').classList.remove('over'); $('plate').hidden = !k; if (!k) return;
   const big = sw > 700 && sh > 430, size = big ? 62 : 46, m = MAPS[g.map], side = Math.min(sw / 2 - 40, (sh - size - 30) / 2); let R, x, y; el.style.setProperty('--s', size + 'px'); el.style.setProperty('--lf', big ? '14px' : '12px');
   if (!t) {
     R = Math.max(88, Math.min(big ? 124 : 100, side)); [x, y] = m.pads[ui.pad];
-    items = KINDS.map((kind, i) => ({ a: -90 + i * 360 / KINDS.length, kind, pill: TOWERS[kind].name, cost: costOf(g, ui.pad, kind), info: `<b>${TOWERS[kind].name}</b> (${TOWERS[kind].role.toLowerCase()}). ${TOWERS[kind].hint}`, r: TOWERS[kind].lv[0].range * groundOf(g, ui.pad).range * (m.dark && kind !== 'command' ? .82 : 1), act: () => { if (act('b', ui.pad, kind)) close(); } }));
+    items = KINDS.map((kind, i) => ({ a: -90 + i * 360 / KINDS.length, kind, pill: TOWERS[kind].name, cost: costOf(g, ui.pad, kind), info: `<b>${TOWERS[kind].name}</b> (${TOWERS[kind].role.toLowerCase()}). ${TOWERS[kind].hint}`, r: TOWERS[kind].lv[0].range * groundOf(g, ui.pad).range * (m.dark && kind !== 'command' ? .82 : 1), boost: kind === 'command' ? TOWERS[kind].lv[0] : null, act: () => { if (act('b', ui.pad, kind)) close(); } }));
     const q = groundOf(g, ui.pad); items.base = q.hint ? `<b>${q.name}.</b> ${q.hint}.` : 'Choose a tower.';
   } else {
     const T = TOWERS[t.kind], s = statOf(t); R = big ? 96 : 82; x = t.x; y = t.y - 14;
     const wing = i => i ? -28 : -152;
-    if (t.lv < 3) items.push({ a: -90, pill: 'Level ' + (t.lv + 1), draw: [t.kind, t.lv + 1, 0], cost: upgradeCost(t), info: `<b>Level ${t.lv + 1}.</b> ${describe(t, T.lv[t.lv])}, range ${T.lv[t.lv].range}.`, r: T.lv[t.lv].range * (t.rm || 1), act: () => act('u', t.pad, 0) });
-    else if (t.lv === 3) T.br.forEach((b, i) => items.push({ a: wing(i), pill: b.name, draw: [t.kind, 4, i], cost: b.up, info: `<b>${b.name}.</b> ${b.hint}. Then unlocks ${b.ab[0].name} and ${b.ab[1].name}.`, r: b.range * (t.rm || 1), act: () => act('u', t.pad, i) }));
+    if (t.lv < 3) items.push({ a: -90, pill: 'Level ' + (t.lv + 1), draw: [t.kind, t.lv + 1, 0], cost: upgradeCost(t), info: `<b>Level ${t.lv + 1}.</b> ${describe(t, T.lv[t.lv])}, range ${T.lv[t.lv].range}.`, r: T.lv[t.lv].range * (t.rm || 1), boost: t.kind === 'command' ? T.lv[t.lv] : null, act: () => act('u', t.pad, 0) });
+    else if (t.lv === 3) T.br.forEach((b, i) => items.push({ a: wing(i), pill: b.name, draw: [t.kind, 4, i], cost: b.up, info: `<b>${b.name}.</b> ${b.hint}. Then unlocks ${b.ab[0].name} and ${b.ab[1].name}.`, r: b.range * (t.rm || 1), boost: t.kind === 'command' ? b : null, act: () => act('u', t.pad, i) }));
     else s.ab.forEach((a, i) => { const n = t.ab[a.k] || 0; items.push({ a: wing(i), pill: a.name, icon: FX_ICON[a.k], rank: n, cost: abilityCost(t, i) ?? null, info: `<b>${a.name}.</b> ${a.hint}. ${n ? `Now ${a.f(a.v[n - 1])}` : 'Not bought yet'}${n < 3 ? `, next ${a.f(a.v[n])}` : ', fully upgraded'}.`, act: () => act('a', t.pad, i) }); });
     const sells = !team || Coop.maySell(team.T, room.id, t), moves = t.kind === 'dugout';
     if (moves) items.push({ a: sells ? 48 : 90, pill: 'Move squad', icon: 'move', free: true, info: '<b>Move squad.</b> Then tap the road inside the circle. The soldiers hold that spot.', r: rallyReach(t), act: () => { const o = ui.sel; close(); ui.rally = o; tip('Tap the road inside the circle. Tap anywhere else to cancel.', 1e9); } });
@@ -99,7 +99,11 @@ function place(fresh) { // the ring follows its tower while the map moves, and s
   const x = clip(sx, spot.mx, sw - spot.mx), y = clip(sy, a, b); $('ring').style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   const s = pl.style, up = low && !out; s.top = out ? sh + $('bot').offsetHeight - h + 4 + 'px' : up ? '6px' : 'auto'; s.bottom = out || up ? 'auto' : '6px'; $('notes').style.visibility = up ? 'hidden' : '';
 }
-function show(i) { const it = items[i]; $('plate').innerHTML = (it ? it.info + (touch && armed === i ? ' <b>Tap again to confirm.</b>' : '') : items.base) || ''; ui.r = it && it.r || 0; items.forEach((o, j) => o.b.classList.toggle('on', touch && armed === j)); }
+function reachText(st) { // says in words what the map highlights
+  if (!st) return ''; const b = boosts(g, ui.sel ? ui.sel.pad : ui.pad, st), n = b.towers.filter(o => b.buff > o.other + .001).length, k = b.pads.length, had = b.towers.length - n;
+  return ` <span class="reach">Boosts ${n} ${n === 1 ? 'tower' : 'towers'} by ${pc(b.buff)}${had ? `, ${had} already ${had === 1 ? 'has' : 'have'} as much` : ''}. ${k} free ${k === 1 ? 'place' : 'places'} in reach.</span>`;
+}
+function show(i) { const it = items[i]; ui.boost = it && it.boost || (ui.sel && ui.sel.kind === 'command' ? statOf(ui.sel) : null); $('ring').classList.toggle('see', !!(it && it.boost && ui.pad != null)); items.forEach((o, j) => o.b.classList.toggle('me', j === i)); $('plate').innerHTML = (it ? it.info + reachText(it.boost) + (touch && armed === i ? ' <b>Tap again to confirm.</b>' : '') : (items.base || '') + reachText(ui.boost)) || ''; ui.r = it && it.r || 0; items.forEach((o, j) => o.b.classList.toggle('on', touch && armed === j)); }
 function choose(i) { const it = items[i]; if (!it || it.b.disabled) return; it.act(); ring(); }
 function afford() { for (const it of items) { const no = !it.free && (it.cost == null || g.gold < it.cost); if (it.b && it.b.disabled !== no) it.b.disabled = no; } if (!spot) $('notes').style.visibility = ''; }
 // Pictures of towers and enemies, trimmed to their edges so that any shape fits any frame.

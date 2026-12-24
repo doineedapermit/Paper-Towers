@@ -425,6 +425,12 @@ function drawTower(c, x, y, kind, lv, br, t, o = {}) {
   c.restore();
   if (o.stun > 0) { c.save(); c.translate(x, y - 22); O(c, 0, 0, 12.5, 12.5, INK); O(c, 0, 0, 11.3, 11.3, '#d9a441'); O(c, 0, 0, 9.6, 9.6, '#3a2a22'); S(c, -4, -4, 4, 4, 2.4, '#f0dca0'); S(c, 4, -4, -4, 4, 2.4, '#f0dca0'); c.restore(); } // out of action
 }
+function drawLift(c, m, b, t, under) { // what a command post reaches: free places glow, towers wear the boost they would get
+  const beat = .5 + Math.sin(t * 3.5) * .5, halo = (x, y, a, h, col) => { c.beginPath(); c.ellipse(x, y, a + beat * 2, h + beat, 0, 0, TAU); c.fillStyle = `rgba(${col},${.3 + beat * .14})`; c.fill(); c.lineWidth = 6 * big; c.strokeStyle = 'rgba(16,24,32,.7)'; c.stroke(); c.lineWidth = 3.2 * big; c.strokeStyle = `rgb(${col})`; c.stroke(); };
+  if (under) { for (const { t: o, other } of b.towers) halo(o.x, o.y + 6, 47, 26, b.buff > other + .001 ? '126,226,140' : '176,186,196'); return; }
+  for (const i of b.pads) halo(m.pads[i][0], m.pads[i][1] + 2, 38, 20, '255,214,110');
+  for (const { t: o, other } of b.towers) { const more = b.buff > other + .001, s = more ? '+' + pc(b.buff) : 'has +' + pc(other); c.save(); c.translate(o.x, o.y + 27); c.scale(big, big); c.font = '17px ' + FONT; const w = c.measureText(s).width + 16; plate(c, -w / 2, 0, w, 22); c.fillStyle = more ? '#a5f0ae' : '#c2cad2'; c.textAlign = 'center'; c.fillText(s, 0, 16); c.restore(); }
+}
 function drawTag(c, t) { const T = TOWERS[t.kind], y = t.y + 24; c.font = '15px ' + FONT; const w = c.measureText(T.name).width + 20; plate(c, t.x - w / 2, y, w, 21); c.fillStyle = IVORY; c.textAlign = 'center'; c.fillText(T.name, t.x, y + 15); }
 function plate(c, x, y, w, h) { c.fillStyle = 'rgba(20,30,40,.92)'; c.fillRect(x, y, w, h); c.lineWidth = 1; c.strokeStyle = '#a88d57'; c.strokeRect(x + .5, y + .5, w - 1, h - 1); }
 function drawRank(c, t) { // chevrons for the level, a star for a specialist, small brass studs for abilities
@@ -491,7 +497,9 @@ function drawGame(c, px, g, ui, t) {
   if (L.dark) { c.globalCompositeOperation = 'lighter'; lamp(m.hq[0], m.hq[1] - 20, 190); for (const o of g.towers) lamp(o.x, o.y - 8, o.kind === 'command' ? 190 : 105, o.kind === 'command' ? 1 : .8); c.globalCompositeOperation = 'source-over'; }
   for (const o of g.towers) if (o.kind === 'wire') { c.globalAlpha = o.stun > 0 ? .3 : 1; coils(c, o, m); c.globalAlpha = 1; }
   for (const p of g.puddles) for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i * 6, z = Math.sin(t * 14 + i) * 3, X = p.x + Math.cos(a) * r, Y = p.y + Math.sin(a) * r * .6; for (const [w, h, col] of [[6.5, 17, 'rgba(206,88,42,.85)'], [3.6, 10, 'rgba(246,196,100,.95)']]) { c.beginPath(); c.moveTo(X - w, Y + 4); c.quadraticCurveTo(X - w * .7, Y - h * .3, X + z, Y - h * Math.min(1, p.t)); c.quadraticCurveTo(X + w * .8, Y - h * .3, X + w, Y + 4); c.quadraticCurveTo(X, Y + 8, X - w, Y + 4); c.fillStyle = col; c.fill(); } }
-  if (ui.sel) range(ui.sel.x, ui.sel.y, ui.r || rangeOf(ui.sel)); else if (ui.pad != null && ui.r) range(m.pads[ui.pad][0], m.pads[ui.pad][1], ui.r);
+  const lift = ui.boost && (ui.sel || ui.pad != null) ? boosts(g, ui.sel ? ui.sel.pad : ui.pad, ui.boost) : null;
+  if (lift) { c.beginPath(); c.rect(X0, Y0, VW, VH); c.arc(lift.x, lift.y, lift.r, 0, TAU, true); c.fillStyle = 'rgba(12,18,26,.42)'; c.fill(); range(lift.x, lift.y, lift.r, '240,208,132'); drawLift(c, m, lift, t, true); }
+  else if (ui.sel) range(ui.sel.x, ui.sel.y, ui.r || rangeOf(ui.sel)); else if (ui.pad != null && ui.r) range(m.pads[ui.pad][0], m.pads[ui.pad][1], ui.r);
   const scr = V.k / (ui.view ? window.devicePixelRatio || 1 : 1); big = scr < .55 ? Math.min(1.5, .55 / scr) : 1;
   if (ui.rally && g.towers.includes(ui.rally)) drawRally(c, g, ui.rally, ui.mouse, t); else if (ui.sel && ui.sel.kind === 'dugout' && ui.sel.post) { c.lineWidth = 1.4; c.strokeStyle = 'rgba(220,232,240,.8)'; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(ui.sel.post.x, ui.sel.post.y + 4, 30, 17, 0, 0, TAU); c.stroke(); c.setLineDash([]); }
   const list = m.pads.map((p, i) => towerAt(g, i) || lost(g, i) ? null : [p[1] - 20, () => drawPad(c, p[0], p[1], ui.pad === i || ui.hover === i, t, !!padShut(g, i) || g.tide && m.ground[i] === 'low')]).filter(Boolean); list.push(...standing(c, g, m, t));
@@ -499,6 +507,7 @@ function drawGame(c, px, g, ui, t) {
   for (const f of g.foes) if (!(f.under && m.tunnel && (f.road.dark || []).some(z => f.d > z[0] && f.d < z[1]))) list.push([f.y + (FOES[f.type].fly ? 9000 : 0), () => { c.globalAlpha = Math.min(1, Math.max(0, f.d / 34)) * (f.mist ? .3 : 1); atSize(c, f, () => drawFoe(c, f, g.time)); c.globalAlpha = 1; }]); for (const u of g.units) list.push([u.y, () => atSize(c, u, () => drawUnit(c, u, g.time))]);
   list.push([m.hq[1], () => drawHQ(c, m, null, t, g.fx.some(f => f.k === 'leak'))]); list.sort((a, b) => a[0] - b[0]).forEach(l => l[1]());
   if (ui.own) for (const o of g.towers) if (o.owner) { const x = o.x - 30, y = o.y + 16; S(c, x, y, x, y - 24, 4.6, INK); S(c, x, y, x, y - 24, 2.2, WOOD); P(c, [x - 1.5, y - 27, x + 18, y - 19, x - 1.5, y - 10], INK); P(c, [x + .8, y - 23.4, x + 13, y - 18.8, x + .8, y - 13.4], ui.own[o.owner] || '#9a9488'); }
+  if (lift) drawLift(c, m, lift, t);
   for (const o of g.towers) { drawRank(c, o); if (!ui.sel && ui.hover != null && ui.hover === o.pad) drawTag(c, o); }
   for (const o of g.shots) { O(c, o.sx + (o.tx - o.sx) * o.t, o.sy + (o.ty - o.sy) * o.t + 6, 5, 3, SH); O(c, o.x, o.y, 5, 5, INK); O(c, o.x - 1.2, o.y - 1.3, 2.2, 2, '#a8a08c'); }
   for (const r of g.rain) { const k = Math.max(0, (r.t - g.time) / .5); if (k < 1) { const x = r.x + k * 90, y = r.y - k * 330; S(c, x + 12, y - 44, x, y, 3, 'rgba(240,230,206,.35)'); S(c, x + 4, y - 15, x, y, 6, INK); S(c, x + 3.4, y - 15, x - .6, y - 2, 1.6, '#a8a08c'); } }

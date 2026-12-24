@@ -52,6 +52,7 @@ input{font:500 16px/1.2 var(--f);color:var(--ivory);background:var(--deep);borde
 #ring .k{position:absolute;transform:translate(-50%,-50%);--d:var(--s);overflow:visible}#ring .k>canvas{inset:7%;width:86%;height:86%}#ring .k.ic>canvas{inset:14%;width:72%;height:72%}
 #ring .lb{position:absolute;left:50%;top:calc(100% - 5px);transform:translateX(-50%);display:block;white-space:nowrap;background:rgba(19,28,37,.96);border:1px solid var(--soft);border-radius:2px;padding:1px 6px 2px;font:500 var(--lf,14px)/1.12 var(--f);text-align:center}
 #ring .lb b{display:block;font:400 calc(var(--lf,14px) + 2px)/1.05 var(--t);color:var(--hi)}#ring .lb s{display:inline-flex;gap:3px;text-decoration:none}#ring .lb s i{width:7px;height:7px;border-radius:50%;border:1px solid var(--brass)}#ring .lb s i.f{background:var(--brass)}
+#ring .k{transition:opacity .15s}#ring.see .k:not(.me){opacity:.22}#plate .reach{color:var(--hi)}
 #ring .k[disabled]>canvas{opacity:.45}#ring .k[disabled] .lb b{color:var(--redt)}#ring .k.max .lb b{color:var(--mute)!important}
 #plate{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:min(96%,620px);background:rgba(26,38,50,.97);border:1px solid var(--rule);border-radius:2px;z-index:3;padding:7px 16px;line-height:1.28;text-align:center;box-shadow:0 6px 22px rgba(6,10,14,.45);pointer-events:none}#plate b{color:var(--hi)}
 #notes{position:absolute;left:0;right:0;top:4px;z-index:3;display:grid;justify-items:center;gap:6px;pointer-events:none}
