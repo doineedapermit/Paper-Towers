@@ -12,10 +12,10 @@ const E = (x, y, a, b = a, r = 0) => { const p = new Path2D(); p.ellipse(x, y, a
 const PG = (...a) => { let s = 'M' + a[0] + ',' + a[1]; for (let i = 2; i < a.length; i += 2) s += 'L' + a[i] + ',' + a[i + 1]; return s + 'Z'; };
 const put = (x, y, s, r, f) => { pen.save(); pen.translate(x, y); if (r) pen.rotate(r); Array.isArray(s) ? pen.scale(...s) : pen.scale(s, s); f(); pen.restore(); };
 const ln = (d, w, col) => { pen.lineCap = pen.lineJoin = 'round'; pen.lineWidth = w; pen.strokeStyle = col; pen.stroke(pathOf(d)); };
-const SHADE = [[1.5, .1], [1.05, .1], [.7, .11], [.4, .12], [.18, .14]];
+const SHADES = [[1.5, .1], [1.05, .1], [.7, .11], [.4, .12], [.18, .14]];
 function F(shape, col, d = 5, w = LW) {
   const p = pathOf(shape); pen.save(); if (w) { pen.lineJoin = 'round'; pen.lineWidth = w * 2; pen.strokeStyle = INK; pen.stroke(p); } pen.fillStyle = col; pen.fill(p);
-  if (d) { pen.clip(p); const side = (dx, dy, fill) => { pen.save(); const q = new Path2D(); q.rect(-900, -900, 1800, 1800); q.addPath(p, new DOMMatrix().translate(dx, dy)); pen.clip(q, 'evenodd'); pen.fillStyle = fill; pen.fill(p); pen.restore(); }; for (const [k, q] of SHADE) side(-d * k, -d * k * .85, `rgba(38,24,34,${q})`); side(d * .4, d * .45, 'rgba(255,244,214,.2)'); side(d * .18, d * .2, 'rgba(255,246,222,.3)'); }
+  if (d) { pen.clip(p); const side = (dx, dy, fill) => { pen.save(); const q = new Path2D(); q.rect(-900, -900, 1800, 1800); q.addPath(p, new DOMMatrix().translate(dx, dy)); pen.clip(q, 'evenodd'); pen.fillStyle = fill; pen.fill(p); pen.restore(); }; for (const [k, q] of SHADES) side(-d * k, -d * k * .85, `rgba(38,24,34,${q})`); side(d * .4, d * .45, 'rgba(255,244,214,.2)'); side(d * .18, d * .2, 'rgba(255,246,222,.3)'); }
   pen.restore();
 }
 // ---------- sprites: drawn once with a soft shadow, then reused ----------

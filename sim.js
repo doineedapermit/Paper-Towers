@@ -305,7 +305,7 @@ function step(g, dt) {
   for (const f of g.foes) {
     const F = FOES[f.type]; f.flash = Math.max(0, f.flash - dt); f.vulnT -= dt; f.slowT -= dt; f.stun -= dt; f.calm -= dt;
     if (f.burnT > 0) { f.burnT -= dt; hurt(g, f, f.burn * dt, 1); f.flash = 0; } if (f.hp <= 0) continue;
-    if (f.fall > 0) { if ((f.fall -= dt) <= 0) f.under = false; continue; } const from = f.d;
+    if (f.fall > 0) { f.fall -= dt; f.under = f.fall > 0; continue; } const from = f.d;
     if (F.heal && (f.healT -= dt) <= 0) { f.healT = 1; for (const o of near(g, f.x, f.y, 66, 'ground')) if (o !== f && !FOES[o.type].wheels) o.hp = Math.min(o.max, o.hp + F.heal * hpScale(g, f.w)); g.fx.push({ k: 'ring', x: f.x, y: f.y, r: 66, t: .5, c: '#8fe08a' }); }
     if (F.lob && (f.healT -= dt) <= 0) { const u = g.units.find(u => !(u.dead > 0) && Math.hypot(u.x - f.x, u.y - f.y) < 105); f.healT = u ? 2.6 : .4; if (u) { g.fx.push({ k: 'blast', x: u.x, y: u.y, r: 26, t: .4 }); for (const o of g.units) if (!(o.dead > 0) && Math.hypot(o.x - u.x, o.y - u.y) < 30) wound(g, o, 16 * (1 + g.wave * .11)); } }
     if (F.bomb && f.d > 30 && (f.bombT -= dt) <= 0) { const t = g.towers.filter(t => t.stun <= 0 && Math.hypot(t.x - f.x, t.y - f.y) < 125).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0]; f.bombT = t ? F.bomb : .5; if (t) { t.stun = 3; g.fx.push({ k: 'blast', x: t.x, y: t.y - 8, r: 34, t: .5 }); g.ev.push('boom'); } }
