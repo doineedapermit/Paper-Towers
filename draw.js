@@ -2,7 +2,7 @@
 function P(c, p, fill) { c.beginPath(); for (let i = 0; i < p.length; i += 2) i ? c.lineTo(p[i], p[i + 1]) : c.moveTo(p[0], p[1]); c.closePath(); c.fillStyle = fill; c.fill(); }
 function O(c, x, y, rx, ry, fill) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fillStyle = fill; c.fill(); }
 function S(c, x, y, X, Y, w, col) { c.beginPath(); c.moveTo(x, y); c.lineTo(X, Y); c.lineWidth = w; c.lineCap = 'round'; c.strokeStyle = col; c.stroke(); }
-const INK = '#23140f', EDGE = '#fff3d6', SH = 'rgba(18,10,14,.34)', FONT = '"Lilita One", "Trebuchet MS", sans-serif';
+const INK = '#23140f', EDGE = '#fff3d6', SH = 'rgba(18,10,14,.34)', FONT = 'Forum, "Palatino Linotype", Georgia, serif';
 
 // ---------- forms: a shape with a lit side, a shaded side and an ink outline ----------
 let pen = null, LW = 2.1;
@@ -133,7 +133,11 @@ function foeShape(type, fr) {
 }
 const BOX = { bomber: [-56, -42, 112, 82], airship: [-94, -50, 178, 88], landship: [-66, -68, 140, 98], train: [-92, -56, 162, 76], tank: [-42, -34, 86, 56], truck: [-40, -40, 80, 62], cavalry: [-36, -58, 76, 80], plane: [-46, -32, 84, 66] };
 const TOP = { bomber: 46, airship: 58, landship: 68, train: 58, plane: 32, cavalry: 58, truck: 40, car: 38, tank: 36, biker: 46, plate: 46 };
-function bar(c, x, y, w, k, good) { k = Math.max(0, k); c.fillStyle = INK; c.beginPath(); c.roundRect(x - w / 2 - 1.8, y - 1.8, w + 3.6, 8, 3); c.fill(); c.fillStyle = '#5c1d1a'; c.fillRect(x - w / 2, y, w, 4.4); if (!k) return; c.fillStyle = good ? '#4aa3e8' : k > .6 ? '#63c13b' : k > .3 ? '#f2a51f' : '#e8382a'; c.fillRect(x - w / 2, y, w * k, 4.4); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(x - w / 2, y, w * k, 1.4); }
+const HP = { good: '#7fb25c', mid: '#dba03c', bad: '#d2533f', ours: '#7fa9c9', back: 'rgba(18,24,30,.82)' }, hpTone = k => k > .6 ? HP.good : k > .3 ? HP.mid : HP.bad;
+let SEE = 1; // screen pixels per world unit: bars grow a little when the map is far away
+const far = (a, b) => Math.max(1, Math.min(b, a / SEE));
+function bar(c, x, y, w, k, good) { const z = far(.8, 1.8); if (z > 1) { c.save(); c.translate(x, y + 3); c.scale(z, z); c.translate(-x, -y - 5); } bar1(c, x, y, w, k, good); if (z > 1) c.restore(); }
+function bar1(c, x, y, w, k, good) { k = Math.max(0, k); c.fillStyle = HP.back; c.fillRect(x - w / 2 - 1.2, y - 1.2, w + 2.4, 6.2); if (!k) return; c.fillStyle = good ? HP.ours : hpTone(k); c.fillRect(x - w / 2, y, w * k, 3.8); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x - w / 2, y, w * k, 1.1); }
 function drawFoe(c, f, t, icon) {
   const F0 = FOES[f.type], face = Math.cos(f.a) < -.15 ? -1 : 1, moving = !f.held && !(f.stun > 0), fr = icon ? 1 : ((t * F0.sp * (F0.fly ? .5 : .15) + f.id * 2) % 6 | 0), top = TOP[f.type] || 40;
   if (f.under) { c.save(); c.translate(f.x, f.y); sprite(c, 'dirt', [-24, -20, 48, 34], () => { F('M-17,7 Q-12,-8 -3,-5 L4,-13 Q13,-7 18,7 Q0,13 -17,7Z', '#7d5a3a', 5); F(E(-17, 7, 4, 3), '#94704a', 2, 1.4); }); c.restore(); O(c, f.x + 15 + Math.sin(t * 9) * 2, f.y - 4 - Math.abs(Math.sin(t * 9)) * 6, 2.4, 2, '#7d5a3a'); return; }
@@ -199,8 +203,12 @@ function drawTower(c, x, y, kind, lv, br, t, o = {}) {
   c.restore();
   if (o.stun > 0) { P(c, [x - 16, y - 10, x + 16, y - 10, x, y - 40], INK); P(c, [x - 11.5, y - 12.5, x + 11.5, y - 12.5, x, y - 34], '#ffc83c'); P(c, [x - 1.8, y - 27, x + 1.8, y - 27, x + 1.2, y - 19, x - 1.2, y - 19], INK); O(c, x, y - 15.8, 1.6, 1.6, INK); }
 }
-function drawTag(c, t) { const T = TOWERS[t.kind], y = t.y + 21; c.font = '13px ' + FONT; const w = c.measureText(T.name).width + 14; c.fillStyle = INK; c.beginPath(); c.roundRect(t.x - w / 2 - 2, y - 2, w + 4, 21, 6); c.fill(); c.fillStyle = T.color; c.beginPath(); c.roundRect(t.x - w / 2, y, w, 17, 4); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(T.name, t.x, y + 13); }
-function drawRank(c, t) { const a = Object.values(t.ab).reduce((s, v) => s + v, 0), n = t.lv; for (let i = 0; i < Math.min(3, n - 1); i++) { const x = t.x + (i - (Math.min(3, n - 1) - 1) / 2) * 11, y = t.y + 21, p = []; for (let j = 0; j < 10; j++) { const q = j * Math.PI / 5 - Math.PI / 2, r = j % 2 ? 2.7 : 6; p.push(x + Math.cos(q) * r, y + Math.sin(q) * r); } c.beginPath(); for (let j = 0; j < 20; j += 2) j ? c.lineTo(p[j], p[j + 1]) : c.moveTo(p[0], p[1]); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); c.fillStyle = n === 4 ? '#ffc83c' : '#f3ead2'; c.fill(); } for (let i = 0; i < a; i++) { const x = t.x - (a - 1) * 4 + i * 8, y = t.y + 31; O(c, x, y, 4.2, 4.2, INK); O(c, x, y, 2.6, 2.6, '#e8382a'); } }
+function drawTag(c, t) { const T = TOWERS[t.kind], y = t.y + 24; c.font = '15px ' + FONT; const w = c.measureText(T.name).width + 20; plate(c, t.x - w / 2, y, w, 21); c.fillStyle = IVORY; c.textAlign = 'center'; c.fillText(T.name, t.x, y + 15); }
+function plate(c, x, y, w, h) { c.fillStyle = 'rgba(20,30,40,.92)'; c.fillRect(x, y, w, h); c.lineWidth = 1; c.strokeStyle = '#a88d57'; c.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+function drawRank(c, t) { // chevrons for the level, a star for a specialist, small brass studs for abilities
+  const a = Object.values(t.ab).reduce((s, v) => s + v, 0), n = Math.min(3, t.lv - 1), x = t.x, y = t.y + 23, chev = (w, col) => { c.lineCap = 'butt'; c.lineJoin = 'miter'; c.lineWidth = w; c.strokeStyle = col; c.beginPath(); for (let i = 0; i < n; i++) { const Y = y + i * 4.6; c.moveTo(x - 7.500, Y + 3); c.lineTo(x, Y - 1); c.lineTo(x + 7.500, Y + 3); } c.stroke(); };
+  if (n) { chev(5, 'rgba(18,24,30,.85)'); chev(2.3, t.lv === 4 ? '#efc868' : IVORY); } for (let i = 0; i < a; i++) { const X = x - (a - 1) * 3.4 + i * 6.8, Y = y + n * 4.6 + 4.5; O(c, X, Y, 3.2, 3.2, 'rgba(18,24,30,.85)'); O(c, X, Y, 2, 2, '#efc868'); }
+}
 function drawPad(c, x, y, hot, t) {
   O(c, x + 4, y + 10, 32, 14, SH); c.save(); c.translate(x, y); sprite(c, hot ? 'padh' : 'pad', [-40, -20, 80, 48], () => put(0, 0, .68, 0, () => { plinth(44, 2); F(E(0, 2, 25, 11), hot ? '#ffd35a' : '#c39a64', 2, 1.6); const k = hot ? '#8f2d22' : '#fff3d6'; ln('M-10,2 L10,2 M0,-3 L0,7', 7.5, INK); ln('M-10,2 L10,2 M0,-3 L0,7', 4.2, k); })); c.restore();
   if (hot) { c.strokeStyle = '#ffd35a'; c.lineWidth = 2.6; c.setLineDash([7, 5]); c.lineDashOffset = -t * 16; c.beginPath(); c.ellipse(x, y + 4, 37, 19, 0, 0, TAU); c.stroke(); c.setLineDash([]); }
@@ -215,9 +223,8 @@ function hqShape() {
 }
 function drawHQ(c, m, lives, t, hit) { const [x, y] = m.hq; c.save(); c.translate(x + (hit ? Math.sin(t * 70) * 3 : 0), y); O(c, 8, 16, 58, 20, SH); sprite(c, 'hq', [-64, -116, 130, 150], () => put(0, 0, .6, 0, hqShape)); const f = Math.sin(t * 3) * 2; P(c, [-1.5, -113, 12, -117 + f * .4, 26, -111 + f, 20, -104 + f, 25, -96 + f, 12, -100 + f * .4, -1.5, -95], INK); P(c, [.6, -110.5, 12, -114 + f * .4, 21.5, -109.5 + f, 17, -104 + f, 20.5, -99 + f, 12, -102.6 + f * .4, .6, -98], '#d8352c'); c.restore(); }
 function health(c, x, y, w, k, label) { // the big bar: headquarters and bosses
-  k = Math.max(0, k); const rr = (X, Y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(X, Y, w, h, r); c.fill(); }; rr(x - w / 2 - 6, y - 5, w + 12, 26, 8, INK); rr(x - w / 2 - 4, y - 3, w + 8, 22, 6, '#c98f35'); rr(x - w / 2 - 2, y - 1, w + 4, 18, 5, INK); rr(x - w / 2, y + 1, w, 14, 3, '#5c1d1a');
-  if (k) { const col = k > .6 ? '#5bb832' : k > .3 ? '#f09a1c' : '#e2342a'; rr(x - w / 2, y + 1, Math.max(5, w * k), 14, 3, dk(col, .2)); rr(x - w / 2, y + 1, Math.max(5, w * k), 9, 3, col); rr(x - w / 2 + 1, y + 2, Math.max(3, w * k - 2), 3, 1.5, 'rgba(255,255,255,.45)'); }
-  c.font = '15px ' + FONT; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.lineJoin = 'round'; c.strokeText(label, x, y + 13.5); c.fillStyle = '#fff'; c.fillText(label, x, y + 13.5);
+  const z = far(.95, 2); c.save(); c.translate(x, y + 20); c.scale(z, z); c.translate(-x, -y - 20); k = Math.max(0, k); plate(c, x - w / 2 - 5, y - 4, w + 10, 24); c.fillStyle = '#3a2420'; c.fillRect(x - w / 2, y + 1, w, 14); if (k) { c.fillStyle = dk(hpTone(k), .18); c.fillRect(x - w / 2, y + 1, w * k, 14); c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x - w / 2, y + 1, w * k, 4); }
+  c.font = '16px ' + FONT; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(16,24,32,.85)'; c.strokeText(label, x, y + 13.5); c.fillStyle = '#fffaf0'; c.fillText(label, x, y + 13.5); c.restore();
 }
 
 // ---------- the frame ----------
@@ -243,7 +250,7 @@ function drawGame(c, px, g, ui, t) {
   c.textAlign = 'center'; c.lineJoin = 'round';
   for (const f of g.fx) {
     const k = f.t / f.life; c.globalAlpha = Math.min(1, k * 1.6);
-    if (f.k === 'text') { c.font = '17px ' + FONT; c.lineWidth = 4; c.strokeStyle = INK; c.lineWidth = 4.5; c.strokeText(f.s, f.x, f.y - (1 - k) * 22); c.fillStyle = '#ffe08a'; c.fillText(f.s, f.x, f.y - (1 - k) * 22); }
+    if (f.k === 'text') { c.font = '19px ' + FONT; c.strokeStyle = 'rgba(24,20,16,.8)'; c.lineWidth = 3; c.strokeText(f.s, f.x, f.y - (1 - k) * 22); c.fillStyle = '#ffe08a'; c.fillText(f.s, f.x, f.y - (1 - k) * 22); }
     else if (f.k === 'trace') { c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.tx, f.ty); c.strokeStyle = f.big ? '#fff' : '#ffe08a'; c.lineWidth = f.big ? 3.4 * k : 2.2; c.stroke(); O(c, f.tx, f.ty, 3, 3, '#fff'); }
     else if (f.k === 'flak' || f.k === 'blast' || (f.k === 'pop' && (FOES[f.type] || {}).r > 15 && f.type !== 'cavalry')) { const r = (f.r || 40) * (1.05 - k * .35), sm = f.k === 'flak' ? ['#8d8f9c', '#5c5e6c'] : ['#a99784', '#6e5c4c'], y = f.y - 4 - (1 - k) * 8, puff = (grow, col) => { c.beginPath(); for (let i = 0; i < 7; i++) { const a = i * .9 + f.x, q = r * (.34 + i % 3 * .09) + grow, X = f.x + Math.cos(a) * r * .56, Y = y + Math.sin(a) * r * .42; c.moveTo(X + q, Y); c.arc(X, Y, q, 0, TAU); } c.fillStyle = col; c.fill(); }; puff(2.4, INK); puff(0, sm[1]); c.save(); c.translate(-r * .06, -r * .08); puff(-r * .1, sm[0]); c.restore(); if (k > .35) { const q = (k - .35) / .65, star = (R, col) => { const p = []; for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9 + f.x, z = i % 2 ? R * .55 : R; p.push(f.x + Math.cos(a) * z, y + Math.sin(a) * z * .85); } P(c, p, col); }; star(r * .98 * q + 2, INK); star(r * .92 * q, '#f0642c'); star(r * .66 * q, '#ffb62e'); star(r * .4 * q, '#fff6c8'); } }
     else if (f.k === 'pop') { const col = { infantry: '#8b7bb5', runner: '#ff8a5a', plate: '#c3ced6', cavalry: '#b5703f', biker: '#ffb52e', medic: '#fff', grenadier: '#8f9a4a', officer: '#d8415a', sapper: '#c9a05a', unit: '#8aa04a' }[f.type] || '#fff'; for (let i = 0; i < 9; i++) { const a = i * 2.4 + f.seed, d = (1 - k) * (16 + i * 5 % 24); c.save(); c.translate(f.x + Math.cos(a) * d, f.y - 8 + Math.sin(a) * d * .7 + (1 - k) ** 2 * 26); c.rotate(a + (1 - k) * 7); P(c, [-4, -3, 5, -1, -1, 5], i % 3 ? col : '#fff'); c.restore(); } }
@@ -258,27 +265,61 @@ function drawGame(c, px, g, ui, t) {
   if (g.storm) { c.fillStyle = 'rgba(235,244,250,.22)'; c.fillRect(X0, Y0, VW, VH); for (let i = 0; i < 110; i++) { const x = X0 + (i * 137 + t * (60 + i % 5 * 22)) % VW, y = Y0 + (i * 71 + t * (90 + i % 7 * 20)) % VH; O(c, x, y, 2 + i % 3, 2 + i % 3, 'rgba(255,255,255,.85)'); } }
   if (g.blown > 0) for (const p of m.paths) { const a = pointAt(p, (p.span[0] + p.span[1]) / 2); P(c, [a.x - 34, a.y - 44, a.x - 24, a.y - 20, a.x - 36, a.y, a.x - 25, a.y + 20, a.x - 34, a.y + 44, a.x + 34, a.y + 44, a.x + 25, a.y + 18, a.x + 36, a.y, a.x + 24, a.y - 22, a.x + 34, a.y - 44], '#2b6f86'); for (let i = 0; i < 5; i++) { const x = a.x - 14 + (i * 17) % 30, y = a.y - 32 + i * 15 + Math.sin(t * 3 + i) * 2; P(c, [x - 11, y - 4, x + 9, y - 1, x + 11, y + 5, x - 10, y + 2], i % 2 ? '#a8794e' : '#7d5636'); } }
   const lk = g.fx.some(f => f.k === 'leak'); health(c, m.hq[0], Math.max(12, m.hq[1] - 138), lk ? 104 : 92, g.lives / g.max, `${g.lives} / ${g.max}`);
-  g.foes.filter(f => FOES[f.type].boss).slice(0, 2).forEach((f, i) => { health(c, W / 2, 12 + i * 26, 340, f.hp / f.max, FOES[f.type].name); bar(c, f.x, f.y - TOP[f.type] - 4, 70, f.hp / f.max); });
+  g.foes.filter(f => FOES[f.type].boss).slice(0, 2).forEach((f, i) => { bar(c, f.x, f.y - TOP[f.type] - 4, 70, f.hp / f.max); });
   if (ui.spell && ui.mouse) range(ui.mouse.x, ui.mouse.y, ui.spell === 'rain' ? 85 : 30, '255,209,94');
 }
 
 // ---------- icons for the round buttons, about 40 units wide ----------
 const FX_ICON = { burn: 'fire', sticky: 'fire', hot: 'fire', slowhit: 'slow', mud: 'slow', shred: 'crack', vuln: 'crack', ric: 'ric', barrage: 'shells', cluster: 'shells', more: 'boom', nade: 'nade', mine: 'boom', strike: 'plane', stun: 'stun', snare: 'stun', head: 'aim', crit: 'aim', bounty: 'coin', bonds: 'coin', wide: 'boom', push: 'push', men: 'men', heal: 'heart', drill: 'blade', haste: 'haste', maps: 'map' };
+// Engraved, one style for all: an ivory or brass shape, cut lines on its shaded side, no outline.
+const IVORY = '#ece3cc', BRASS = '#d3b06a', SLATE = '#16212c', ENAMEL = '#c4604a';
 function drawIcon(c, k) {
-  const old = pen; pen = c; const shell = (x, y, r) => put(x, y, 1.1, r, () => { F('M-5,10 L-5,-6 Q0,-18 5,-6 L5,10Z', '#d8a93c', 4); F('M-5,-6 Q0,-18 5,-6Z', '#d8432f', 3); F(PG(-5, 10, -9, 16, 9, 16, 5, 10), '#6c7680', 2); }), I = {
-    rain: () => { shell(-9, -5, .6); shell(9, 5, .6); }, shells: () => { shell(-11, 2, -.2); shell(11, 2, .2); shell(0, -3, 0); },
-    help: () => { put(-8, 4, 1.05, 0, () => man({ coat: '#4f7fb0', hat: '#3b5f86' })); put(9, 8, 1.05, 0, () => man({ coat: '#4f7fb0', hat: '#3b5f86' })); }, men: () => { put(-8, 4, 1.05, 0, () => man({ coat: '#7b8350', hat: '#59633a' })); put(9, 8, 1.05, 0, () => man({ coat: '#7b8350', hat: '#59633a' })); },
-    blow: () => { for (const x of [-9, 0, 9]) { F(RR(x - 4.500, -7, 9, 24, 2), '#d8432f', 4); } F(RR(-15, 1, 30, 6, 1), '#4a3428', 2); ln('M0,-8 Q2,-17 11,-16', 3.5, INK); ln('M0,-8 Q2,-17 11,-16', 1.6, '#f3ead2'); F(E(13, -16, 4), '#ffc83c', 2, 1.4); },
-    pause: () => { F(RR(-10, -11, 7.500, 22, 2), '#fff6df', 3); F(RR(2.500, -11, 7.500, 22, 2), '#fff6df', 3); }, play: () => F('M-8,-12 L13,0 L-8,12Z', '#fff6df', 4),
-    sound: () => { F('M-13,-5 L-6,-5 L2,-12 L2,12 L-6,5 L-13,5Z', '#fff6df', 4); ln('M7,-6 Q11,0 7,6 M11,-10 Q18,0 11,10', 3, '#fff6df'); }, mute: () => { F('M-13,-5 L-6,-5 L2,-12 L2,12 L-6,5 L-13,5Z', '#fff6df', 4); ln('M7,-5 L16,5 M16,-5 L7,5', 3.200, '#ff8a6a'); },
-    foes: () => put(0, 8, 1.300, 0, () => man({ ...COAT.infantry, prop: 'none' })), menu: () => { ln('M-8,14 L-8,-14', 6, INK); ln('M-8,14 L-8,-14', 3, WOOD); F('M-7,-14 Q4,-19 15,-12 L11,-5 L15,2 Q4,-4 -7,1Z', '#d8432f', 5); },
-    sell: () => { for (const [x, y] of [[-6, 4], [6, -3]]) { F(E(x, y, 11), '#f2b632', 4); F(E(x, y, 6), '#d8922a', 2, 1); } }, coin: () => { F(E(0, 0, 14), '#f2b632', 5); F('M-2,-8 L2,-8 L2,8 L-2,8Z', '#a8641c', 0, 0); }, heart: () => F('M0,15 C-24,-3 -16,-17 -7,-16 Q-1,-15 0,-9 Q1,-15 7,-16 C16,-17 24,-3 0,15Z', '#e8432f', 5),
-    skull: () => { F('M-13,-3 Q-13,-17 0,-17 Q13,-17 13,-3 Q13,4 7,6 L7,13 L-7,13 L-7,6 Q-13,4 -13,-3Z', '#efe6d0', 5); pen.fillStyle = INK; pen.fill(E(-5, -3, 3.500, 4.200)); pen.fill(E(5, -3, 3.500, 4.200)); },
-    fire: () => { F('M0,16 C-18,14 -15,-2 -7,-8 Q-6,-1 -2,-3 Q-4,-14 5,-18 Q4,-9 11,-3 C18,7 12,16 0,16Z', '#f0642c', 5); F('M0,14 C-9,12 -7,3 -1,-2 Q8,5 6,10 Q4,14 0,14Z', '#ffd35a', 2, 0); }, slow: () => { F(E(0, 7, 17, 8), '#6b4a34', 3); F('M-4,-14 L5,-14 L6,2 Q14,3 14,8 L-6,8Z', '#a8683a', 4); }, stun: () => { for (const [x, y, z] of [[-8, 5, .8], [8, 6, .8], [0, -7, 1.1]]) put(x, y, z, 0, () => F('M0,-10 L3,-3 L10,-3 L4.500,2 L6.500,9 L0,5 L-6.500,9 L-4.500,2 L-10,-3 L-3,-3Z', '#ffd35a', 3)); },
-    crack: () => { F('M-14,-13 Q0,-19 14,-13 Q15,8 0,17 Q-15,8 -14,-13Z', '#9aa8b3', 6); ln('M2,-15 L-4,-5 L4,1 L-3,14', 3, INK); }, ric: () => { ln('M-16,-10 L0,8 L15,-9', 6.500, INK); ln('M-16,-10 L0,8 L15,-9', 3.500, '#ffd35a'); F('M17,-13 L16,-2 L6,-8Z', '#ffd35a', 2); F(RR(-12, 9, 24, 7, 2), '#7f8a92', 3); },
-    boom: () => { const p = []; for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9, z = i % 2 ? 10 : 18; p.push(Math.cos(a) * z, Math.sin(a) * z); } F(PG(...p), '#f0642c', 4); F(E(0, 0, 7), '#ffe08a', 0, 0); }, nade: () => { put(-2, 4, 1.500, .35, () => { ln('M0,14 L0,-2', 5, INK); ln('M0,14 L0,-2', 2.800, WOOD); F(RR(-5, -13, 10, 12, 2), '#56616b', 3); }); }, aim: () => { ln('M-17,0 L17,0 M0,-17 L0,17', 5, INK); ln('M-17,0 L17,0 M0,-17 L0,17', 2.400, '#fff6df'); pen.lineWidth = 6; pen.strokeStyle = INK; pen.stroke(E(0, 0, 11)); pen.lineWidth = 3; pen.strokeStyle = '#e8432f'; pen.stroke(E(0, 0, 11)); },
-    push: () => { for (const x of [-9, 5]) F(`M${x - 5},-13 L${x + 9},0 L${x - 5},13 L${x - 1},0Z`, '#ff9a2e', 4); }, blade: () => put(0, 0, 1, .75, () => { F('M-3.500,4 L-3.500,-14 L0,-20 L3.500,-14 L3.500,4Z', '#dfe8ec', 3); F(RR(-8, 3, 16, 4, 1), GOLD, 1.500); F(RR(-2.500, 7, 5, 11, 1.500), WOOD, 2); }), haste: () => { for (const y of [6, -6]) F(`M-14,${y + 6} L0,${y - 8} L14,${y + 6} L0,${y}Z`, '#8fd14a', 3); }, up: () => { F('M0,-17 L16,1 L7,1 L7,15 L-7,15 L-7,1 L-16,1Z', '#8fd14a', 6); },
-    map: () => { F('M-16,-11 L-5,-15 L6,-11 L16,-15 L16,11 L6,15 L-5,11 L-16,15Z', '#ecd9a4', 4); ln('M-11,6 Q-4,-6 3,3 T12,-6', 2.600, '#c23b2c'); }, plane: () => put(0, 2, .5, -.2, () => foeShape('plane', 0)),
-  }; (I[k] || I.up)(); pen = old;
+  const old = pen; pen = c; c.save(); c.lineCap = c.lineJoin = 'round';
+  const cut = (d, col = IVORY, deep = 4) => { // a solid shape, hatched along its lower right
+      const p = pathOf(d); c.fillStyle = col; c.fill(p); if (!deep) return; c.save(); c.clip(p); const q = new Path2D(); q.rect(-90, -90, 180, 180); q.addPath(p, new DOMMatrix().translate(-deep, -deep * .8)); c.clip(q, 'evenodd');
+      c.beginPath(); for (let i = -40; i < 40; i += 2.3) { c.moveTo(i - 20, 20); c.lineTo(i + 20, -20); } c.lineWidth = 1; c.strokeStyle = 'rgba(22,33,44,.75)'; c.stroke(); c.restore(); },
+    line = (d, w = 2.2, col = IVORY) => ln(d, w, col), inlay = (d, w = 1.5) => ln(d, w, SLATE),
+    round = (x, y, a, w = 2, col = IVORY) => { c.lineWidth = w; c.strokeStyle = col; c.stroke(E(x, y, a)); },
+    shell = (x, y, r, s = 1) => put(x, y, s, r, () => { cut('M-5,11 L-5,-5 Q-4,-14 0,-18 Q4,-14 5,-5 L5,11Z', IVORY, 3); inlay('M-5,-4 L5,-4 M-5,7 L5,7', 1.3); cut(RR(-6, 12.5, 12, 3, .8), BRASS, 0); }),
+    man1 = (x, y, s, col = IVORY) => put(x, y, s, 0, () => { cut('M-11,15 Q-11,2 -4,0 L4,0 Q11,2 11,15Z', col, 4); cut(E(0, -5.5, 5), col, 2); cut('M-9.5,-7.5 Q-8,-14 0,-14 Q8,-14 9.5,-7.5 Q0,-9.5 -9.5,-7.5Z', col === IVORY ? BRASS : col, 0); inlay('M-8.5,-6.8 Q0,-8.9 8.5,-6.8', 1); }),
+    star = (x, y, R, r, n, rot = -Math.PI / 2) => { const p = []; for (let i = 0; i < n * 2; i++) { const a = rot + i * Math.PI / n, z = i % 2 ? r : R; p.push(x + Math.cos(a) * z, y + Math.sin(a) * z); } return PG(...p); };
+  const I = {
+    rain: () => { shell(-8, -4, .5, .95); shell(8, 4, .5, .95); line('M-1,-17 L3,-21 M14,-10 L18,-14', 1.6, BRASS); }, shells: () => { shell(-11, 3, 0, .85); shell(11, 3, 0, .85); shell(0, -2, 0, 1); },
+    help: () => { man1(8, 0, .9); man1(-7, 3, 1.05); }, men: () => { man1(-10, -1, .8); man1(10, -1, .8); man1(0, 4, 1.05); },
+    blow: () => { cut('M-19,9 L-19,2 Q-12,-10 -4,-10 L-6,-4 L-2,0 L-5,6 L-6,9 Q-12,-1 -14,9Z', IVORY, 3); cut('M19,9 L19,2 Q12,-10 4,-10 L7,-5 L3,-1 L7,4 L6,9 Q12,-1 14,9Z', IVORY, 3); line('M0,-6 L0,-16 M-4,-13 L-8,-18 M4,-13 L8,-18', 2, BRASS); line('M-18,15 Q-13,12 -9,15 T0,15 T9,15 T18,15', 1.8, BRASS); },
+    pause: () => { cut(RR(-9, -11, 6, 22, .5), IVORY, 0); cut(RR(3, -11, 6, 22, .5), IVORY, 0); }, play: () => cut('M-7,-12 L12,0 L-7,12Z', IVORY, 0),
+    sound: () => { cut('M-15,-5 L-8,-5 L0,-12 L0,12 L-8,5 L-15,5Z', IVORY, 0); line('M5,-6 Q9,0 5,6 M10,-10.500 Q17,0 10,10.500', 2.1, BRASS); }, mute: () => { cut('M-15,-5 L-8,-5 L0,-12 L0,12 L-8,5 L-15,5Z', IVORY, 0); line('M6,-5 L16,5 M16,-5 L6,5', 2.1, BRASS); },
+    foes: () => { cut('M-14,3 Q-14,-11 -1.500,-12 L-1,-19 L1,-19 L1.500,-12 Q14,-11 14,3 L18,7 Q0,2 -18,7Z', IVORY, 5); line('M-16,8.500 Q0,4 16,8.500', 1.4, BRASS); cut('M0,-8 L2,-4 L6,-4 L3,-1 L4,3 L0,1 L-4,3 L-3,-1 L-6,-4 L-2,-4Z', BRASS, 0); line('M-11,9 Q-9,16 0,16 Q9,16 11,9', 1.8); },
+    menu: () => { cut('M-17,-11 L-6,-15 L6,-11 L17,-15 L17,11 L6,15 L-6,11 L-17,15Z', IVORY, 0); inlay('M-6,-14 L-6,11 M6,-11 L6,14', 1.1); ln('M-13,6 Q-9,-4 -2,1 T12,-6', 1.8, ENAMEL); },
+    sell: () => { cut(E(-4, 5, 11), BRASS, 4); cut(E(6, -5, 11), SLATE, 0); cut(E(6, -5, 10), BRASS, 4); c.lineWidth = 1.2; c.strokeStyle = SLATE; c.stroke(E(6, -5, 6.8)); inlay('M6,-9 L6,-1 M3.500,-7 L8.500,-7', 1.3); },
+    coin: () => { cut(E(0, 0, 15), BRASS, 4); c.lineWidth = 1.3; c.strokeStyle = SLATE; c.stroke(E(0, 0, 11.6)); c.fillStyle = SLATE; c.fill(pathOf(star(0, 0, 8, 3.2, 5))); },
+    heart: () => { cut('M0,-17 Q8,-12 15,-13 Q17,8 0,18 Q-17,8 -15,-13 Q-8,-12 0,-17Z', ENAMEL, 5); line('M0,-14 Q7,-10 12.500,-10.500 Q13.500,6 0,14.500 Q-13.500,6 -12.500,-10.500 Q-7,-10 0,-14Z', 1.1, 'rgba(255,240,215,.75)'); cut('M-2.300,-7 h4.600 v4.700 h4.700 v4.600 h-4.700 v4.700 h-4.600 v-4.700 h-4.700 v-4.600 h4.700Z', IVORY, 0); },
+    skull: () => { line('M-10,17 L-10,-18', 2.4, BRASS); cut('M-9,-17 Q-1,-20 5,-16 Q10,-13 16,-16 L13,-7 L16,1 Q9,4 4,0 Q-2,-3 -9,0Z', IVORY, 5); },
+    clock: () => { round(0, 2, 13, 2.2); line('M0,2 L0,-6 M0,2 L6,5', 2, BRASS); line('M-3,-17 L3,-17 M0,-16 L0,-12', 2.2); },
+    fire: () => { cut('M0,17 C-15,15 -14,1 -7,-6 Q-6,0 -2,-2 Q-5,-12 4,-18 Q3,-9 9,-3 C16,6 11,16 0,17Z', BRASS, 5); cut('M0,14 C-6,12 -6,5 0,0 Q6,6 5,10 Q3,14 0,14Z', SLATE, 0); },
+    slow: () => { cut('M-9,-16 L1,-16 L2,0 Q12,1 14,8 L-9,8Z', IVORY, 5); inlay('M-8,-11 L1,-11', 1.3); line('M-17,13 Q-12,10 -7,13 T3,13 T13,13 M-10,18 Q-5,15 0,18 T10,18', 1.8, BRASS); },
+    stun: () => { cut(star(-7, 6, 9, 3, 4), IVORY, 2); cut(star(9, 5, 7, 2.4, 4), IVORY, 2); cut(star(1, -9, 9, 3, 4), BRASS, 2); },
+    crack: () => { cut('M-13,-14 Q0,-18 13,-14 Q15,8 0,18 Q-15,8 -13,-14Z', IVORY, 6); inlay('M3,-16 L-3,-6 L4,1 L-2,16', 2.4); },
+    ric: () => { line('M-17,-10 L-1,8 L13,-8', 2.4, BRASS); cut('M17,-13 L16,-3 L7.500,-10Z', BRASS, 0); cut(RR(-13, 10.500, 24, 5, 1), IVORY, 3); },
+    boom: () => { cut(star(0, 0, 18, 8, 9), BRASS, 5); cut(star(0, 0, 9, 4.5, 9, 0), SLATE, 0); cut(E(0, 0, 3), IVORY, 0); },
+    nade: () => put(-1, 3, 1.35, .45, () => { cut(RR(-1.700, -3, 3.400, 17, 1), BRASS, 1.5); cut(RR(-5, -14, 10, 12, 1), IVORY, 3.5); inlay('M-5,-10.500 L5,-10.500 M-5,-5.500 L5,-5.500', 1); }),
+    aim: () => { round(0, 0, 12, 2); round(0, 0, 4.5, 1.4, BRASS); line('M-18,0 L-8,0 M8,0 L18,0 M0,-18 L0,-8 M0,8 L0,18', 2, BRASS); },
+    push: () => { for (const x of [-9, 1, 11]) line(`M${x - 5},-11 L${x + 4},0 L${x - 5},11`, 3, x > 0 && x < 9 ? BRASS : IVORY); },
+    blade: () => put(0, -1, 1.05, .75, () => { cut('M-2.600,4 L-2.600,-13 L0,-20 L2.600,-13 L2.600,4Z', IVORY, 2); cut(RR(-7, 4, 14, 2.6, 1), BRASS, 0); cut(RR(-2, 7, 4, 11, 1.4), BRASS, 1.5); }),
+    haste: () => { for (const [y, col] of [[9, IVORY], [0, IVORY], [-9, BRASS]]) line(`M-11,${y + 5} L0,${y - 4} L11,${y + 5}`, 3, col); }, up: () => { line('M-11,13 L0,4 L11,13', 3); line('M-11,3 L0,-6 L11,3', 3); cut(star(0, -13, 6, 2.5, 5), BRASS, 0); },
+    map: () => { cut('M-17,-11 L-6,-15 L6,-11 L17,-15 L17,11 L6,15 L-6,11 L-17,15Z', IVORY, 0); inlay('M-6,-14 L-6,11 M6,-11 L6,14', 1.1); ln('M-13,6 Q-9,-4 -2,1 T12,-6', 1.8, ENAMEL); },
+    plane: () => put(0, 0, 1, -.5, () => { cut('M-2,-18 Q0,-21 2,-18 L3,-7 L19,-3 L19,2 L3,2 L2,12 L7,15 L7,18 L-7,18 L-7,15 L-2,12 L-3,2 L-19,2 L-19,-3 L-3,-7Z', IVORY, 4); line('M-5,-20.500 L5,-20.500', 1.6, BRASS); }),
+    move: () => { line('M-6,11 L-6,-17', 2.4, BRASS); cut('M-5,-16 Q3,-19 13,-13 L10,-8 L13,-2 Q3,-7 -5,-3Z', IVORY, 4); line('M-15,12 Q-6,18 7,12', 1.8); cut('M14,7 L11,16 L5,10Z', IVORY, 0); },
+    look: () => { round(-3, -3, 10.5, 2.3); line('M5,5 L15,15', 3.4, BRASS); line('M-3,-8 L-3,2 M-8,-3 L2,-3', 2); }, whole: () => { line('M-15,-6 L-15,-13 L-7,-13 M15,-6 L15,-13 L7,-13 M-15,6 L-15,13 L-7,13 M15,6 L15,13 L7,13', 2.4); cut('M-7,-5 L7,-5 L7,5 L-7,5Z', BRASS, 0); },
+    lock: () => { line('M-7,-2 L-7,-8 Q-7,-15 0,-15 Q7,-15 7,-8 L7,-2', 2.8); cut(RR(-11, -2, 22, 16, 1.5), IVORY, 4); cut(E(0, 5, 2.6), SLATE, 0); },
+    medal: () => { cut('M-9,-19 L-1,-19 L3,-5 L-3,-5Z', ENAMEL, 0); cut('M9,-19 L1,-19 L-3,-5 L3,-5Z', IVORY, 2); cut(star(0, 6, 13, 9, 8), BRASS, 4); cut(E(0, 6, 7.2), SLATE, 0); cut(star(0, 6, 6, 2.5, 5), BRASS, 0); },
+    nomedal: () => { round(0, 2, 11, 1.6, 'rgba(236,227,204,.4)'); }, close: () => line('M-9,-9 L9,9 M9,-9 L-9,9', 2.6), prev: () => line('M5,-11 L-6,0 L5,11', 2.8), next: () => line('M-5,-11 L6,0 L-5,11', 2.8),
+  }; (I[k] || I.up)(); c.restore(); pen = old;
 }
-function drawFace(c, col, i) { const old = pen; pen = c; put(-1, 15, 1.250, 0, () => man({ coat: col, hat: ['#8a2a20', '#59633a', '#3b5f86', '#7a5130'][i % 4], mst: i % 2, prop: 'none' })); pen = old; }
+// A cameo: an ivory profile on an enamel ground. i picks the headgear.
+function drawFace(c, col, i) {
+  const old = pen; pen = c; c.save(); const g = c.createLinearGradient(-20, -24, 18, 24); g.addColorStop(0, lt(col, .16)); g.addColorStop(1, dk(col, .4)); c.fillStyle = g; c.fillRect(-26, -26, 52, 52);
+  const p = new Path2D(['M-14,-9 Q-13,-20 0,-20 Q12,-20 13,-10 L19,-7.500 Q2,-4.500 -19,-7Z', 'M-12,-8 Q-15,-17 -5,-19 Q8,-21 14,-14 L12,-9.500 L19,-6 Q10,-7.500 -12,-7Z', 'M-13,-7 Q-14,-19 -2,-20 L-2,-22.500 Q3,-24 5,-20 Q14,-17 13,-8.500 L18,-6 Q3,-7.500 -16,-5Z', 'M-12,-8 L-11,-17 Q0,-19 11,-16 L12,-9 L18,-5.500 Q10,-7.500 -13,-7Z'][i % 4]), face = new Path2D('M-9,-7 L11,-7 L11.500,-3 L15,3 Q15.500,4.500 12.500,5 L13,8 L11.500,9.500 L12,12 Q11,15.500 4,14.500 L3.500,18 Q14,20 19,28 L-22,28 Q-19,20 -9,17 Q-7,10 -9.500,4 Q-11,-2 -9,-7Z');
+  for (const s of [face, p]) { c.save(); c.translate(1.3, 1.5); c.fillStyle = 'rgba(10,16,22,.45)'; c.fill(s); c.restore(); c.fillStyle = IVORY; c.fill(s); c.save(); c.clip(s); c.beginPath(); for (let j = -60; j < 40; j += 2.4) { c.moveTo(j, 30); c.lineTo(j + 60, -30); } c.lineWidth = .8; c.strokeStyle = 'rgba(40,36,30,.6)'; const q = new Path2D(); q.rect(-60, -60, 120, 120); q.addPath(s, new DOMMatrix().translate(6, -2)); c.clip(q, 'evenodd'); c.stroke(); c.restore(); }
+  c.lineWidth = 1.1; c.strokeStyle = 'rgba(40,36,30,.8)'; c.stroke(new Path2D('M-15,-6.800 Q0,-5 15,-6.500 M8,-1.500 Q10,-2.800 11.500,-1.500' + (i % 2 ? ' M8.500,8.500 Q11,6.500 14,8.200' : ''))); c.restore(); pen = old;
+}
