@@ -27,7 +27,7 @@ document.querySelectorAll('canvas[data-i]').forEach(cv => icon(cv, cv.dataset.i)
 // ---------- sound ----------
 let ac, noise; const last = {};
 function beep(k) {
-  if (!sound) return; const now = performance.now(), N = { mg: [2400, .05, .08], gun: [260, .3, .4], sniper: [1500, .16, .2], flak: [600, .16, .18], flame: [900, .12, .04], boom: [170, .5, .4], pop: [900, .05, .07], leak: [120, .6, .6], over: [90, 1.4, .8] }[k], T = { build: [260, 420, .12], up: [420, 840, .2], sell: [500, 250, .12], wave: [392, 523, .5], help: [523, 659, .3], rain: [900, 200, .5], won: [523, 1046, .9] }[k];
+  if (!sound) return; const now = performance.now(), N = { mg: [2400, .05, .08], gun: [260, .3, .4], sniper: [1500, .16, .2], flak: [600, .16, .18], flame: [900, .12, .04], boom: [170, .5, .4], pop: [900, .05, .07], leak: [120, .6, .6], over: [90, 1.4, .8] }[k], T = { build: [260, 420, .12], up: [420, 840, .2], sell: [500, 250, .12], wave: [392, 523, .5], help: [523, 659, .3], rain: [900, 200, .5], won: [523, 1046, .9], rally: [600, 760, .16] }[k];
   if (now - (last[k] || 0) < 80) return; last[k] = now; const t = ac.currentTime, v = ac.createGain(); v.connect(ac.destination);
   if (N) { if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = noise; f.type = 'lowpass'; f.frequency.value = N[0]; v.gain.setValueAtTime(N[2], t); v.gain.exponentialRampToValueAtTime(.0001, t + N[1]); s.connect(f).connect(v); s.start(t); s.stop(t + N[1]); }
   else if (T) { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(T[0], t); o.frequency.linearRampToValueAtTime(T[1], t + T[2]); v.gain.setValueAtTime(.09, t); v.gain.exponentialRampToValueAtTime(.0001, t + T[2]); o.connect(v); o.start(t); o.stop(t + T[2]); }
@@ -109,7 +109,8 @@ function trim(key, draw) {
   const d = c.getImageData(0, 0, Z, Z).data; let x0 = Z, y0 = Z, x1 = 0, y1 = 0; for (let y = 0; y < Z; y += 2) for (let x = 0; x < Z; x += 2) if (d[(y * Z + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   v = document.createElement('canvas'); v.width = Math.max(1, x1 - x0 + 4); v.height = Math.max(1, y1 - y0 + 4); v.getContext('2d').drawImage(a, 2 - x0, 2 - y0); pics.set(key, v); return v;
 }
-const towerPic = d => trim('t' + d.join(), c => drawTower(c, 0, 40, ...d, .4, { icon: true })), foePic = k => trim('f' + k, c => drawFoe(c, { type: k, x: 0, y: 10, a: 0, id: 0, d: 0, hp: 1, max: 1, flash: 0, burnT: 0 }, 0, true));
+const towerPic = d => trim('t' + d.join(), c => drawTower(c, 0, 40, ...d, .4, { icon: true }));
+function foeIcon(cv, k) { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); drawFoeIcon(c, k, cv.width, cv.height); }
 function fitPic(cv, s, most = 9) { const c = cv.getContext('2d'), k = Math.min(cv.width / s.width, cv.height / s.height, most); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingQuality = 'high'; c.drawImage(s, (cv.width - s.width * k) / 2, (cv.height - s.height * k) / 2, s.width * k, s.height * k); }
 
 
@@ -179,12 +180,12 @@ function foeGuide(seek) {
   const all = Object.keys(FOES), ground = foeTab === 'ground', el = $('foes'); $('foeTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === foeTab)); $('foeBody').hidden = ground; $('grounds').hidden = !ground; $('foePrev').hidden = $('foeNext').hidden = ground; $('foePage').textContent = '';
   if (ground) { $('grounds').innerHTML = Object.entries(GROUND).filter(q => q[1].hint).map(([k, q]) => `<div><canvas width="260" height="168" data-k="${k}"></canvas><h3>${q.name}</h3><p>${q.hint}.</p></div>`).join(''); $('grounds').querySelectorAll('canvas').forEach(cv => fitPic(cv, trim('g' + cv.dataset.k, c => { const was = pen; pen = c; paintGround(c, 0, 0, cv.dataset.k, Object.values(LOOK)[0]); drawPad(c, 0, 0, false, 0); pen = was; }))); return; }
   foeCard(); const w = el.clientWidth, h = el.clientHeight, cols = Math.max(3, Math.min(6, Math.floor(w / 96))), rows = Math.max(2, Math.min(4, Math.floor(h / (h < 260 ? 74 : 104)))); foeN = cols * rows; const pages = Math.ceil(all.length / foeN); if (seek) foeAt = Math.floor(all.indexOf(foeOn) / foeN); foeAt = Math.max(0, Math.min(pages - 1, foeAt));
-  el.style.setProperty('--c', cols); el.style.setProperty('--r', rows); el.innerHTML = all.slice(foeAt * foeN, foeAt * foeN + foeN).map(k => `<button data-f="${k}" aria-pressed="${k === foeOn}"><canvas width="150" height="112"></canvas>${FOES[k].name}</button>`).join(''); el.querySelectorAll('button').forEach(b => fitPic(b.firstChild, foePic(b.dataset.f), .72));
+  el.style.setProperty('--c', cols); el.style.setProperty('--r', rows); el.innerHTML = all.slice(foeAt * foeN, foeAt * foeN + foeN).map(k => `<button data-f="${k}" aria-pressed="${k === foeOn}"><canvas width="150" height="112"></canvas>${FOES[k].name}</button>`).join(''); el.querySelectorAll('button').forEach(b => foeIcon(b.firstChild, b.dataset.f));
   $('foePage').textContent = pages > 1 ? `Page ${foeAt + 1} of ${pages}` : ''; $('foePrev').hidden = $('foeNext').hidden = pages < 2; $('foePrev').disabled = !foeAt; $('foeNext').disabled = foeAt === pages - 1;
 }
 function foeCard() {
   const F = FOES[foeOn], c = F.cost || 1, top = { hp: Math.log(3200 / 20), sp: 130 }, row = (n, k) => `<span>${n}</span><i class="hp"><u style="width:${Math.round(Math.max(4, Math.min(100, k * 100)))}%"></u></i>`;
-  $('foeCard').innerHTML = `<canvas width="560" height="300"></canvas><h3>${F.name}</h3><p class="cost">${c >= LIVES ? 'Costs every life' : `Costs ${c} ${c > 1 ? 'lives' : 'life'}`} if it gets through.</p><p>${F.note}</p><div class="bars">${row('Health', Math.log(F.hp / 20) / top.hp)}${row('Speed', F.sp / top.sp)}${row('Armor', F.armor / .8)}</div>`; fitPic($('foeCard').firstChild, foePic(foeOn), 1.5);
+  $('foeCard').innerHTML = `<canvas width="560" height="300"></canvas><h3>${F.name}</h3><p class="cost">${c >= LIVES ? 'Costs every life' : `Costs ${c} ${c > 1 ? 'lives' : 'life'}`} if it gets through.</p><p>${F.note}</p><div class="bars">${row('Health', Math.log(F.hp / 20) / top.hp)}${row('Speed', F.sp / top.sp)}${row('Armor', F.armor / .8)}</div>`; foeIcon($('foeCard').firstChild, foeOn);
 }
 addEventListener('resize', () => { if (!$('foeS').hidden) foeGuide(true); });
 
@@ -274,7 +275,7 @@ function finish() {
 // ---------- rooms: net.js does the talking, this part shows it ----------
 const friends = new Map(); let raidAt = 0, armNew = 0, copyT = 0;
 function enterRoom(code, create) {
-  const old = ses.get(); saved = old && old.code === code ? old : null; myRace = null; friends.clear(); if (paused) $('bPause').click(); setWatch(null);
+  const old = ses.get(); saved = old && old.code === code && old.v === 2 && old.pick && (MAPS[old.pick[0]] || {}).id === old.map ? old : null; myRace = null; friends.clear(); if (paused) $('bPause').click(); setWatch(null);
   room = new Net.Room(code, { create, name: store.get('pf-name') || '', id: saved && saved.id, back: saved && { pick: saved.pick, race: saved.race }, pick: { ...pick }, onChange: onRoom, onNewId: () => { saved = null; myRace = null; team = null; }, onCo: m => { if (team && myRace === room.race) team.hear(m); }, snap: r => r === myRace && !team ? Net.packSnap(g, me) : null,
     onRaid: name => { if (myRace && !counting() && raid(g)) tip(`${name} sent a raid at you!`, 4); } });
   try { const u = new URL(location.href); u.searchParams.set('room', code); history.replaceState(null, '', u); } catch {}
@@ -360,7 +361,7 @@ function rivals() {
 // What a reload needs to pick the run up again. Gold earned in an unfinished wave is taken back, because that wave starts over.
 let worth0 = 0, saveT = 0; const worth = () => g.towers.reduce((s, t) => s + t.spent, g.gold), midWave = () => g.wave > 0 && (g.queue.length > 0 || g.foes.length > 0);
 function remember() {
-  if (!room || (room.status !== 'in' && room.status !== 'lost')) return; const v = { code: room.code, id: room.id, pick: [room.pick.map, room.pick.mode, room.pick.diff, room.pick.co ? 1 : 0], race: myRace };
+  if (!room || (room.status !== 'in' && room.status !== 'lost')) return; const v = { v: 2, map: MAPS[room.pick.map].id, code: room.code, id: room.id, pick: [room.pick.map, room.pick.mode, room.pick.diff, room.pick.co ? 1 : 0], race: myRace };
   if (myRace && team) { v.co = team.T ? Coop.pack(team.T) : team.back; } else if (myRace) Object.assign(v, { at: Date.now(), me, ended: ended(g), won: !!g.won, wave: g.wave, cd: g.cd, run: { ...packRun(), gold: Math.max(0, g.gold - (midWave() ? Math.max(0, worth() - worth0) : 0)) } }); ses.set(v);
 }
 function restore(s) {
@@ -422,7 +423,7 @@ const room4 = () => innerWidth < innerHeight ? Math.floor((innerWidth - 40) / 62
 function intel() {
   const now = g.queue.length > 0 || (g.foes.length > 0 && g.next == null), n = now ? g.wave : g.wave + 1, most = room4(), k = [g.map, g.mode, n, now, most].join(); if (k === intelKey) return; intelKey = k; const goal = goalOf(g); if (goal && n > goal) { $('intel').innerHTML = '<em>Last wave. Clear the road to win.</em>'; return; }
   const c = {}; waveOf(g, n).forEach(q => c[q.type] = (c[q.type] || 0) + 1); const all = Object.entries(c).sort((a, b) => !!FOES[b[0]].boss - !!FOES[a[0]].boss), fit = all.length > most ? all.slice(0, most - 1) : all;
-  $('intel').innerHTML = `<b>${now ? 'Attacking' : 'Next wave'}</b>` + fit.map(([t, m]) => `<button data-f="${t}" title="${m} x ${FOES[t].name}. ${FOES[t].note}" aria-label="${m} ${FOES[t].name}. Open the enemy guide"><canvas width="92" height="80"></canvas>${m}</button>`).join('') + (fit.length < all.length ? `<button title="${all.slice(fit.length).map(([t, m]) => `${m} x ${FOES[t].name}`).join(', ')}" data-f="${all[fit.length][0]}">+${all.length - fit.length}</button>` : ''); $('intel').querySelectorAll('button').forEach(b => { if (b.firstElementChild) fitPic(b.firstElementChild, foePic(b.dataset.f), .85); });
+  $('intel').innerHTML = `<b>${now ? 'Attacking' : 'Next wave'}</b>` + fit.map(([t, m]) => `<button data-f="${t}" title="${m} x ${FOES[t].name}. ${FOES[t].note}" aria-label="${m} ${FOES[t].name}. Open the enemy guide"><canvas width="92" height="80"></canvas>${m}</button>`).join('') + (fit.length < all.length ? `<button title="${all.slice(fit.length).map(([t, m]) => `${m} x ${FOES[t].name}`).join(', ')}" data-f="${all[fit.length][0]}">+${all.length - fit.length}</button>` : ''); $('intel').querySelectorAll('button').forEach(b => { if (b.firstElementChild) foeIcon(b.firstElementChild, b.dataset.f); });
   if (now) { const nw = Object.keys(c).filter(t => t !== 'infantry' && !seen.has(t)); Object.keys(c).forEach(t => seen.add(t)); if (nw.length) tip(`New enemy: ${FOES[nw[0]].name}. ${FOES[nw[0]].note}`, 5); else if (g.storm) tip('Blizzard! Towers see 20% less this wave.', 4); else if (g.gas) tip('Gas! Soldiers choke, and towers off high ground hit 30% weaker.', 4); else if (n === 1 && MAPS[g.map].elite) tip(MAPS[g.map].note + '.', 6); }
 }
 $('intel').onclick = e => { const b = e.target.closest('button'); if (b) openFoes(b.dataset.f); };
@@ -475,7 +476,7 @@ function frame(now) {
 // ---------- keep the run when the page is updated ----------
 const hot = window.claude && window.claude.hot;
 const homeOf = d => MAPS.findIndex(m => m.id === (d.id || FIRST8[d.map]));
-function loadRun(d) { d.map = homeOf(d); g = newGame(d.map, d.mode, d.diff); Object.assign(g, { wave: d.wave, gold: d.gold, lives: d.lives, kills: d.kills, time: d.time, t0: d.t0 }); if (d.wave) g.next = 10; d.towers.filter(t => MAPS[d.map].pads[t[0]]).forEach(t => { const [pad, kind, lv, br, spent, abs, post] = t, o = addTower(g, pad, kind, lv, br, spent, abs); if (post) rally(g, o, ...post); }); }
+function loadRun(d) { d.map = homeOf(d); g = newGame(d.map, d.mode, d.diff); Object.assign(g, { wave: d.wave, gold: d.gold, lives: d.lives, kills: d.kills, time: d.time, t0: d.t0 }); if (d.wave) g.next = 10; d.towers.filter(t => MAPS[d.map].pads[t[0]]).forEach(t => { const [pad, kind, lv, br, spent, abs, post] = t, o = addTower(g, pad, kind, lv, br, spent, abs); if (post) rally(g, o, ...post); }); g.ev.length = 0; }
 const packRun = () => ({ v: 5, id: MAPS[g.map].id, mode: g.mode, diff: g.diff, wave: Math.max(0, g.wave - (g.queue.length || g.foes.length ? 1 : 0)), gold: g.gold, lives: g.lives, kills: g.kills, time: g.time, t0: g.t0, me, towers: g.towers.map(t => [t.pad, t.kind, t.lv, t.br, t.spent, t.ab, ...(t.post && Number.isFinite(t.post.x) ? [[t.post.x, t.post.y]] : [])]) });
 function boot(d) {
   const code = Net.cleanCode(new URLSearchParams(location.search).get('room')), inRoom = code && Net.kind;

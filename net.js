@@ -1,7 +1,7 @@
 // Rooms for up to 4 friends. Nothing here touches the page: main.js draws what a Room reports.
 // Every device runs its own game. About once a second it sends one small update; nothing else is shared.
 const Net = (() => {
-const MAX = 4, SILENT = 6000, LOBBY_BEAT = 2000, RACE_BEAT = 1000, COUNT = 3000, NAME = 14, PREFIX = 'paper-towers:';
+const MAX = 4, SILENT = 6000, LOBBY_BEAT = 2000, RACE_BEAT = 1000, COUNT = 3000, NAME = 14, PREFIX = 'paper-towers-2:';
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js', LIB_HASH = 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p';
 const rand = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(x => ABC[x % ABC.length]).join(''); };
 const now = () => performance.now();
