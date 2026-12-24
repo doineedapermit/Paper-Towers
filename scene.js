@@ -1,18 +1,19 @@
 // The battle in 3D: when its code and its maps are loaded, how much this device can draw, and the way back to the flat map if 3D fails.
 // main.js asks Scene.look(map) every frame: 'flat' (draw the 2D map), 'wait' (the curtain is down) or 'deep' (call Scene.draw).
 const Scene = (() => {
-const $ = id => document.getElementById(id), LEVELS = { auto: ['Automatic', 'Fits the detail to this device'], high: ['High', 'Every detail, for a strong graphics card'], medium: ['Medium', 'A good picture on most computers and newer phones'], low: ['Low', 'Less detail, runs faster'], flat: ['Simple 2D', 'The drawn map. Runs on anything'] };
+const $ = id => document.getElementById(id), LEVELS = { auto: ['Automatic', 'Raises and lowers the detail to keep it smooth'], high: ['High', 'Every detail. Stays on High, never lowered for you'], medium: ['Medium', 'A good picture on most computers and newer phones'], low: ['Low', 'Less detail, runs faster'], flat: ['Simple 2D', 'The drawn map. Runs on anything'] };
 const get = () => { try { return JSON.parse(localStorage.getItem('pf-gfx')) || {}; } catch { return {}; } }, saved = get(), save = () => { try { localStorage.setItem('pf-gfx', JSON.stringify(saved)); } catch {} };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 // what Automatic may choose from, best first: the level of detail and how finely it is drawn
-const RUNGS = [['high', 1], ['high', .8], ['medium', 1], ['medium', .8], ['low', 1], ['low', .75], ['low', .55]];
-let pick = LEVELS[saved.pick] ? saved.pick : 'auto', rung = pick === 'auto' && saved.rung >= 0 && saved.rung < RUNGS.length ? saved.rung : touch || Math.min(innerWidth, innerHeight) < 520 ? 2 : 1;
+const RUNGS = [['high', 1], ['high', .8], ['medium', 1], ['medium', .8], ['low', 1], ['low', .75], ['low', .55], ['low', .42]];
+let pick = LEVELS[saved.pick] ? saved.pick : 'auto', rung = pick === 'auto' && saved.rung >= 0 && saved.rung < RUNGS.length ? saved.rung : -1;
 let V = null, over = null, canvas = null, code = null, job = null, map = -1, want = -1, dead = false, meanwhile = false, lost = 0, since = 0, key = null, word = '', W = 0, H = 0, step = ['Unpacking the maps', 0];
 
 // ---------- can this device do it at all? ----------
-let able = null, soft = false;
+let able = null, soft = false, weak = touch || Math.min(innerWidth, innerHeight) < 520 || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
 function probe() { // asks once, with a tiny canvas
-  if (able != null) return able; able = false; try { const c = document.createElement('canvas'), gl = c.getContext('webgl2'); if (gl) { const e = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n); able = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch {}
+  if (able != null) return able; able = false; try { const c = document.createElement('canvas'), gl = c.getContext('webgl2'); if (gl) { const e = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); if (/intel(?!.*(arc|iris))|mali|adreno|powervr|videocore|radeon.*(r[2-7] |vega [38])|geforce (gt |[4-9]\d\dm)/i.test(n)) weak = true; soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n); able = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch {}
+  if (rung < 0) rung = weak ? 4 : 1; // a weak device starts on the fast level and climbs when there is time to spare
   return able;
 }
 const flat = () => pick === 'flat' || dead || !probe() || (pick === 'auto' && soft);
@@ -27,7 +28,7 @@ function fetchCode() { // the files are listed in index.html, in order
   return code = Promise.all(list.map(src => new Promise((ok, no) => { const s = document.createElement('script'); s.async = false; s.src = src; s.onload = () => { n++; tell('Unpacking the maps', n / list.length * .12); ok(); }; s.onerror = () => { s.remove(); no(new Error('could not load ' + src)); }; document.head.append(s); }))).catch(e => { code = null; throw e; });
 }
 function tell(s, k) { step = [s, k]; }
-const level = () => pick === 'auto' ? RUNGS[rung] : [pick, 1];
+const level = () => pick === 'auto' ? RUNGS[Math.max(0, rung)] : [pick, 1];
 function open() { // a new canvas each time: one whose graphics were lost is not used again
   const c = document.createElement('canvas'); c.id = 'scene'; c.setAttribute('aria-hidden', 'true'); c.hidden = true; if (canvas) canvas.replaceWith(c); else $('land').after(c); canvas = c;
   c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (canvas === c && V) onLost(); });
@@ -70,8 +71,8 @@ const meter = { l: new Float32Array(48), n: 0, sum: 0, skip: 1200, last: 0, bad:
   tick(ms) { // looks at about a second at a time, and at less detail when even that is only a few pictures
     if (pick !== 'auto' || document.hidden) return; if (this.skip > 0) { this.skip -= Math.min(ms, 250); return; } const hitch = ms > 300 && this.last < 150; this.last = ms; if (hitch) return; this.l[this.n++] = Math.min(ms, 999); this.sum += ms; if (this.n < 48 && !(this.sum > 2200 && this.n > 4)) return; const N = this.n; this.n = this.sum = 0; const l = this.l.subarray(0, N).sort(), mid = l[N >> 1], most = l[Math.min(N - 1, N * .85 | 0)], limit = this.capped ? 45 : 23;
     if (this.from) { if (Math.abs(mid - 33.3) < 1.2 && Math.abs(this.from - 33.3) < 1.2 && most < 37) { this.capped = true; this.set(rung - 1); this.from = 0; return; } this.from = 0; } // less work changed nothing: this device shows 30 pictures a second on purpose
-    if (mid > limit) { this.good = 0; if (++this.bad >= (mid > 40 ? 1 : 2)) { this.bad = 0; if (rung < RUNGS.length - 1) { this.from = mid; if (this.tried) this.stay = true; this.set(rung + (mid > 90 ? 3 : mid > 48 ? 2 : 1)); } else if (mid > 55) { if (++this.slow >= (mid > 150 ? 2 : 4)) giveUp('3D is too slow on this device, so the battle goes on in simple 2D.'); else this.bad = 1; } } }
-    else { this.bad = this.slow = 0; if (rung && !this.stay && !this.capped && most < 18.5 && ++this.good >= 30) { this.good = 0; this.tried = true; this.set(rung - 1); } }
+    if (mid > limit) { this.good = 0; if (++this.bad >= (mid > 40 ? 1 : 2)) { this.bad = 0; if (rung < RUNGS.length - 1) { this.from = mid; if (this.tried) this.stay = true; this.set(rung + (mid > 90 ? 3 : mid > 48 ? 2 : 1)); } else if (mid > 38) { if (++this.slow >= (mid > 150 ? 2 : 4)) giveUp('3D is too slow on this device, so the battle goes on in simple 2D.'); else this.bad = 1; } } }
+    else { this.bad = this.slow = 0; if (rung && !this.stay && !this.capped && most < 18.5 && ++this.good >= (this.tried ? 30 : 10)) { this.good = 0; this.tried = true; this.set(rung - 1); } }
   },
   set(n) { rung = Math.max(0, Math.min(RUNGS.length - 1, n)); this.skip = 900; this.n = this.sum = 0; saved.rung = rung; save(); } };
 

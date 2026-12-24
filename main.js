@@ -68,26 +68,37 @@ function look1() { const all = near1(), b = $('bLook'); if (b.dataset.all === St
 // ---------- the ring: build and upgrade right on the map ----------
 let items = [], ringKey = '', armed = -1, touch = false, spot = null; // spot: where the ring is tied to the world, and how much room it needs
 const describe = (t, s) => ({ flame: () => `${s.dps} burn damage a second`, wire: () => `slows ${pc(s.slow)}, ${s.dps} damage a second`, command: () => `+${pc(s.buff)} damage to towers in range`, dugout: () => `${s.hp} health and ${s.dmg} damage per soldier`, mg: () => `${Math.round(s.dmg / s.rate)} damage a second` }[t.kind] || (() => `${s.dmg} damage every ${s.rate}s`))();
+// The numbers of a tower, as rows for its card: name, value as shown, and the bare value for comparing. f: ground and command post, reach: how far it sees.
+function rowsOf(kind, s, f, reach) {
+  const n = v => v >= 100 ? Math.round(v) : +v.toFixed(1), R = [], put = (k, v, t = n(v)) => R.push([k, String(t), v]), hit = s.dmg * f;
+  if (kind === 'command') { put('Extra damage', s.buff * f, '+' + pc(s.buff * f)); if (s.mint) put('Gold each wave', s.mint, '+' + s.mint); } else if (kind === 'wire') { put('Slows by', s.slow * f, pc(s.slow * f)); put('Damage a second', s.dps * f); } else if (kind === 'flame') put('Damage a second', s.dps * f);
+  else if (kind === 'dugout') { put('Health each', s.hp * f); put('Damage each', hit); } else { put('Damage a shot', hit); put('Shots a second', 1 / s.rate, +(1 / s.rate).toFixed(2)); put('Damage a second', hit / s.rate); if (s.splash) put('Blast size', s.splash); }
+  put('Range', reach, Math.round(reach)); return R;
+}
+function cardOf(name, role, rows, was, note) { // was: the rows before an upgrade
+  const old = new Map((was || []).map(r => [r[0], r])); return `<h4>${name}${role ? `<i>${role}</i>` : ''}</h4>${rows ? `<dl>${rows.map(r => { const o = old.get(r[0]), up = was && (!o || o[1] !== r[1]); return `<dt>${r[0]}</dt><dd${up ? ` class="${o && r[2] < o[2] ? 'dn' : 'up'}"` : ''}>${up && o ? `<s>${o[1]}</s> ` : ''}${r[1]}</dd>`; }).join('')}</dl>` : ''}${note ? `<p>${note}</p>` : ''}`;
+}
 const close = () => { ui.pad = ui.sel = ui.boost = null; ui.r = 0; armed = -1; ring(); };
 function ring(force) {
   const t = ui.sel, k = t ? ['t', t.id, t.lv, Object.values(t.ab), sw, sh].join() : ui.pad != null ? 'p' + [ui.pad, sw, sh] : ''; if (k === ringKey && !force) return place(); ringKey = k; armed = -1; const el = $('ring'); el.textContent = ''; items = []; spot = null; $('app').classList.remove('over'); $('plate').hidden = !k; if (!k) return;
   const big = sw > 700 && sh > 430, size = big ? 62 : 46, m = MAPS[g.map], side = Math.min(sw / 2 - 40, (sh - size - 30) / 2); let R, x, y, up = 0; el.style.setProperty('--s', size + 'px'); el.style.setProperty('--lf', big ? '14px' : '12px');
   if (!t) {
     R = Math.max(88, Math.min(big ? 124 : 100, side)); [x, y] = m.pads[ui.pad];
-    items = KINDS.map((kind, i) => ({ a: -90 + i * 360 / KINDS.length, kind, pill: TOWERS[kind].name, cost: costOf(g, ui.pad, kind), info: `<b>${TOWERS[kind].name}</b> (${TOWERS[kind].role.toLowerCase()}). ${TOWERS[kind].hint}`, r: TOWERS[kind].lv[0].range * groundOf(g, ui.pad).range * (m.dark && kind !== 'command' ? .82 : 1), boost: kind === 'command' ? TOWERS[kind].lv[0] : null, act: () => { if (act('b', ui.pad, kind)) close(); } }));
-    const q = groundOf(g, ui.pad); items.base = q.hint ? `<b>${q.name}.</b> ${q.hint}.` : 'Choose a tower.';
+    items = KINDS.map((kind, i) => ({ a: -90 + i * 360 / KINDS.length, kind, pill: TOWERS[kind].name, cost: costOf(g, ui.pad, kind), info: `<b>${TOWERS[kind].name}</b> (${TOWERS[kind].role.toLowerCase()}). ${TOWERS[kind].hint} ${describe({ kind }, TOWERS[kind].lv[0]).replace(/^./, c => c.toUpperCase())}.`, card: () => cardOf(TOWERS[kind].name, TOWERS[kind].role, rowsOf(kind, TOWERS[kind].lv[0], groundOf(g, ui.pad).pow, items[i].r), null, TOWERS[kind].hint), r: TOWERS[kind].lv[0].range * groundOf(g, ui.pad).range * (m.dark && kind !== 'command' ? .82 : 1), boost: kind === 'command' ? TOWERS[kind].lv[0] : null, act: () => { if (act('b', ui.pad, kind)) close(); } }));
+    const q = groundOf(g, ui.pad); items.base = q.hint ? `<b>${q.name}.</b> ${q.hint}.` : 'Choose a tower.'; items.card = cardOf(q.hint ? q.name : 'Choose a tower', '', null, null, q.hint ? q.hint + '.' : 'Point at one to see its numbers and range.');
   } else {
-    const T = TOWERS[t.kind], s = statOf(t); R = big ? 96 : 82; x = t.x; y = t.y; up = 14;
+    const T = TOWERS[t.kind], s = statOf(t); R = big ? 96 : 82; x = t.x; y = t.y; up = 14; const f = (t.pow || 1) * (1 + (t.buff || 0)), rm = t.rm || 1, now = rowsOf(t.kind, s, f, s.range * rm), then = (n, o, note) => cardOf(n, '', rowsOf(t.kind, o, f, o.range * rm), now, note);
     const wing = i => i ? -28 : -152;
-    if (t.lv < 3) items.push({ a: -90, pill: 'Level ' + (t.lv + 1), draw: [t.kind, t.lv + 1, 0], cost: upgradeCost(t), info: `<b>Level ${t.lv + 1}.</b> ${describe(t, T.lv[t.lv])}, range ${T.lv[t.lv].range}.`, r: T.lv[t.lv].range * (t.rm || 1), boost: t.kind === 'command' ? T.lv[t.lv] : null, act: () => act('u', t.pad, 0) });
-    else if (t.lv === 3) T.br.forEach((b, i) => items.push({ a: wing(i), pill: b.name, draw: [t.kind, 4, i], cost: b.up, info: `<b>${b.name}.</b> ${b.hint}. Then unlocks ${b.ab[0].name} and ${b.ab[1].name}.`, r: b.range * (t.rm || 1), boost: t.kind === 'command' ? b : null, act: () => act('u', t.pad, i) }));
-    else s.ab.forEach((a, i) => { const n = t.ab[a.k] || 0; items.push({ a: wing(i), pill: a.name, icon: FX_ICON[a.k], rank: n, cost: abilityCost(t, i) ?? null, info: `<b>${a.name}.</b> ${a.hint}. ${n ? `Now ${a.f(a.v[n - 1])}` : 'Not bought yet'}${n < 3 ? `, next ${a.f(a.v[n])}` : ', fully upgraded'}.`, act: () => act('a', t.pad, i) }); });
+    if (t.lv < 3) items.push({ a: -90, pill: 'Level ' + (t.lv + 1), draw: [t.kind, t.lv + 1, 0], cost: upgradeCost(t), info: `<b>Level ${t.lv + 1}.</b> ${describe(t, T.lv[t.lv])}, range ${T.lv[t.lv].range}.`, card: () => then('Level ' + (t.lv + 1), T.lv[t.lv]), r: T.lv[t.lv].range * (t.rm || 1), boost: t.kind === 'command' ? T.lv[t.lv] : null, act: () => act('u', t.pad, 0) });
+    else if (t.lv === 3) T.br.forEach((b, i) => items.push({ a: wing(i), pill: b.name, draw: [t.kind, 4, i], cost: b.up, info: `<b>${b.name}.</b> ${b.hint}. Then unlocks ${b.ab[0].name} and ${b.ab[1].name}.`, card: () => then(b.name, b, `${b.hint}. Unlocks ${b.ab[0].name} and ${b.ab[1].name}.`), r: b.range * (t.rm || 1), boost: t.kind === 'command' ? b : null, act: () => act('u', t.pad, i) }));
+    else s.ab.forEach((a, i) => { const n = t.ab[a.k] || 0; items.push({ a: wing(i), pill: a.name, icon: FX_ICON[a.k], rank: n, cost: abilityCost(t, i) ?? null, info: `<b>${a.name}.</b> ${a.hint}. ${n ? `Now ${a.f(a.v[n - 1])}` : 'Not bought yet'}${n < 3 ? `, next ${a.f(a.v[n])}` : ', fully upgraded'}.`, card: () => cardOf(a.name, n ? 'Rank ' + n : '', null, null, `${a.hint}.</p><p>${n ? `Now: <b>${a.f(a.v[n - 1])}</b><br>` : ''}${n < 3 ? `Next: <b>${a.f(a.v[n])}</b>` : 'Fully upgraded'}`), act: () => act('a', t.pad, i) }); });
     const sells = !team || Coop.maySell(team.T, room.id, t), moves = t.kind === 'dugout';
     if (moves) items.push({ a: sells ? 48 : 90, pill: 'Move squad', icon: 'move', free: true, info: '<b>Move squad.</b> Then tap the road inside the circle. The soldiers hold that spot.', r: rallyReach(t), act: () => { const o = ui.sel; close(); ui.rally = o; tip('Tap the road inside the circle. Tap anywhere else to cancel.', 1e9); } });
     if (sells) items.push({ a: moves ? 132 : 90, pill: 'Sell', icon: 'sell', free: true, gain: refund(t), info: `<b>Sell</b> for ${refund(t)} gold.`, act: () => { act('s', t.pad); close(); } });
     const q = groundOf(g, t.pad); items.base = `<b>${t.lv === 4 ? s.name : T.name}</b>, level ${t.lv}: ${describe(t, s)}.${t.buff ? ` Command post: +${pc(t.buff)}.` : ''}${team && t.owner !== room.id ? ` Built by ${nameOf(t.owner)}. Only they can sell it.` : ''}${q.hint ? ` ${q.name}: ${q.hint.charAt(0).toLowerCase() + q.hint.slice(1)}.` : ''}`;
+    items.card = cardOf(t.lv === 4 ? s.name : T.name, 'Level ' + t.lv, now, null, [t.buff ? `Command post: +${pc(t.buff)}.` : '', team && t.owner !== room.id ? `Built by ${nameOf(t.owner)}. Only they can sell it.` : '', q.hint ? `${q.name}: ${q.hint.charAt(0).toLowerCase() + q.hint.slice(1)}.` : ''].filter(Boolean).join(' '));
   }
-  spot = { x, y, at: up, mx: R + size / 2 + (big ? 22 : 15), up: R + size / 2 + 3, down: R + size / 2 + (big ? 34 : 28) };
+  spot = { x, y, at: up, big, out: R + size / 2 + (big ? 30 : 0), mx: R + size / 2 + (big ? 22 : 15), up: R + size / 2 + 3, down: R + size / 2 + (big ? 34 : 28) };
   const hoop = document.createElement('i'); hoop.className = 'hoop'; Object.assign(hoop.style, { width: R * 2 + 'px', height: R * 2 + 'px' }); el.append(hoop);
   items.forEach((it, i) => {
     const b = document.createElement('button'), a = it.a * Math.PI / 180; b.style.left = Math.cos(a) * R + 'px'; b.style.top = Math.sin(a) * R + 'px';
@@ -103,19 +114,20 @@ function ring(force) {
 }
 function place(fresh) { // the ring follows its tower while the map moves, and stays on the stage
   if (!spot) return; const [sx, sy] = toStage(spot.x, spot.y, spot.at); if (sx < -30 || sy < -30 || sx > sw + 30 || sy > sh + 30) { if (!fresh) close(); return; }
-  const pl = $('plate'), h = pl.offsetHeight + 8, need = spot.up + spot.down, low = sy > sh / 2, clip = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)); let a = spot.up, b = sh - spot.down, out = false;
+  const pl = $('plate'), card = spot.big, h = card ? 0 : pl.offsetHeight + 8, need = spot.up + spot.down, low = sy > sh / 2, clip = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)); let a = spot.up, b = sh - spot.down, out = false;
   if (need + h <= sh) low ? a += h : b -= h; else if (innerHeight > innerWidth) { out = true; b += $('bot').offsetHeight - h; } // make room for the text; on a small upright phone the ring borrows the space of the wave panel
   $('app').classList.toggle('over', out);
   const x = clip(sx, spot.mx, sw - spot.mx), y = clip(sy, a, b); $('ring').style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
-  const s = pl.style, up = low && !out; s.top = out ? sh + $('bot').offsetHeight - h + 4 + 'px' : up ? '6px' : 'auto'; s.bottom = out || up ? 'auto' : '6px'; $('notes').style.visibility = up ? 'hidden' : '';
+  if (card) { const w = pl.offsetWidth, H = pl.offsetHeight, right = x < sw / 2; pl.style.left = Math.round(clip(right ? x + spot.out : x - spot.out - w, 4, sw - w - 4)) + 'px'; pl.style.top = Math.round(clip(y - H / 2, 4, sh - H - 4)) + 'px'; pl.style.bottom = 'auto'; $('notes').style.visibility = ''; return; }
+  const s = pl.style, up = low && !out; s.left = ''; s.top = out ? sh + $('bot').offsetHeight - h + 4 + 'px' : up ? '6px' : 'auto'; s.bottom = out || up ? 'auto' : '6px'; $('notes').style.visibility = up ? 'hidden' : '';
 }
 function reachText(st) { // says in words what the map highlights
   if (!st) return ''; const b = boosts(g, ui.sel ? ui.sel.pad : ui.pad, st), n = b.towers.filter(o => b.buff > o.other + .001).length, k = b.pads.length, had = b.towers.length - n;
   return ` <span class="reach">Boosts ${n} ${n === 1 ? 'tower' : 'towers'} by ${pc(b.buff)}${had ? `, ${had} already ${had === 1 ? 'has' : 'have'} as much` : ''}. ${k} free ${k === 1 ? 'place' : 'places'} in reach.</span>`;
 }
-function show(i) { const it = items[i]; ui.boost = it && it.boost || (ui.sel && ui.sel.kind === 'command' ? statOf(ui.sel) : null); $('ring').classList.toggle('see', !!(it && it.boost && ui.pad != null)); items.forEach((o, j) => o.b.classList.toggle('me', j === i)); $('plate').innerHTML = (it ? it.info + reachText(it.boost) + (touch && armed === i ? ' <b>Tap again to confirm.</b>' : '') : (items.base || '') + reachText(ui.boost)) || ''; ui.r = it && it.r || 0; items.forEach((o, j) => o.b.classList.toggle('on', touch && armed === j)); }
-function choose(i) { const it = items[i]; if (!it || it.b.disabled) return; it.act(); ring(); }
-function afford() { for (const it of items) { const no = !it.free && (it.cost == null || g.gold < it.cost); if (it.b && it.b.disabled !== no) it.b.disabled = no; } if (!spot) $('notes').style.visibility = ''; }
+function show(i) { const it = items[i]; ui.boost = it && it.boost || (ui.sel && ui.sel.kind === 'command' ? statOf(ui.sel) : null); $('ring').classList.toggle('see', !!(it && it.r)); $('plate').classList.toggle('card', !!(spot && spot.big)); items.forEach((o, j) => o.b.classList.toggle('me', j === i)); $('plate').innerHTML = spot && spot.big ? (it ? it.card ? it.card() : `<p>${it.info}</p>` : items.card || '') + (it && it.cost > g.gold ? `<p class="no">You need ${it.cost - Math.floor(g.gold)} more gold.</p>` : '') + (reachText(it ? it.boost : ui.boost) && `<p>${reachText(it ? it.boost : ui.boost)}</p>`) + (touch && armed === i ? '<p><b>Tap again to confirm.</b></p>' : '') : (it ? it.info + reachText(it.boost) + (touch && armed === i ? ' <b>Tap again to confirm.</b>' : '') : (items.base || '') + reachText(ui.boost)) || ''; ui.r = it && it.r || 0; items.forEach((o, j) => o.b.classList.toggle('on', touch && armed === j)); }
+function choose(i) { const it = items[i]; if (!it || it.no) return; it.act(); ring(); }
+function afford() { for (const it of items) { const no = !it.free && (it.cost == null || g.gold < it.cost); if (it.b && it.no !== no) { it.no = no; it.b.setAttribute('aria-disabled', no); } } if (!spot) $('notes').style.visibility = ''; }
 // Pictures of towers and enemies, trimmed to their edges so that any shape fits any frame.
 const pics = new Map();
 function trim(key, draw) {
@@ -167,7 +179,8 @@ addEventListener('keydown', e => {
   if (!$('setup').hidden) { if (k === 'Escape') { if (!$('menu').hidden) menu(null); else if (!$('setX').hidden) $('setX').click(); } else if (k === 'PageDown' || k === 'PageUp') turn(k === 'PageDown' ? 1 : -1); return; }
   if (!$('menu').hidden) { if (k === 'Escape') menu(null); return; }
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
-  if (+k >= 1 && +k <= items.length) choose(+k - 1); else if (k === 'Escape') { if (watch) setWatch(null); close(); drop(); ui.spell = null; board.focus({ preventScroll: true }); } else if (k === 'p') $('bPause').click(); else if (k === 'n') send(); else if (k === 'q') aim('rain'); else if (k === 'w') aim('help');
+  if (+k >= 1 && +k <= items.length) choose(+k - 1); else if (k === 'Escape') { if (watch) setWatch(null); close(); drop(); ui.spell = null; board.focus({ preventScroll: true }); } else if (k === 'p') $('bPause').click(); else if (k === 'n') send(); else if (k === ' ') { e.preventDefault(); if (document.activeElement !== board) board.focus({ preventScroll: true }); if (!e.repeat) send(); } // Enter still presses the button in focus
+  else if (k === 'q') aim('rain'); else if (k === 'w') aim('help');
   else if (k === '+' || k === '=') zoomTo(to.k * 1.35); else if (k === '-') zoomTo(to.k / 1.35); else if (k === '0') camHome(); else if (watch || ended(g)) return;
   else if (arrow && !(document.activeElement || board).closest('#ring')) { e.preventDefault(); walk(...arrow); } else if (k === 'Enter' && document.activeElement === board && ui.hover != null) { e.preventDefault(); touch = false; open(ui.hover, true); }
 });
