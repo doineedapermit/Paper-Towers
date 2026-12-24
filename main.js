@@ -60,7 +60,7 @@ let items = [], ringKey = '', armed = -1, touch = false, spot = null; // spot: w
 const describe = (t, s) => ({ flame: () => `${s.dps} burn damage a second`, wire: () => `slows ${pc(s.slow)}, ${s.dps} damage a second`, command: () => `+${pc(s.buff)} damage to towers in range`, dugout: () => `${s.hp} health and ${s.dmg} damage per soldier`, mg: () => `${Math.round(s.dmg / s.rate)} damage a second` }[t.kind] || (() => `${s.dmg} damage every ${s.rate}s`))();
 const close = () => { ui.pad = ui.sel = null; ui.r = 0; armed = -1; ring(); };
 function ring(force) {
-  const t = ui.sel, k = t ? ['t', t.id, t.lv, Object.values(t.ab), sw, sh].join() : ui.pad != null ? 'p' + [ui.pad, sw, sh] : ''; if (k === ringKey && !force) return place(); ringKey = k; armed = -1; const el = $('ring'); el.textContent = ''; items = []; spot = null; $('plate').hidden = !k; if (!k) return;
+  const t = ui.sel, k = t ? ['t', t.id, t.lv, Object.values(t.ab), sw, sh].join() : ui.pad != null ? 'p' + [ui.pad, sw, sh] : ''; if (k === ringKey && !force) return place(); ringKey = k; armed = -1; const el = $('ring'); el.textContent = ''; items = []; spot = null; $('app').classList.remove('over'); $('plate').hidden = !k; if (!k) return;
   const big = sw > 700 && sh > 430, size = big ? 62 : 46, m = MAPS[g.map], side = Math.min(sw / 2 - 40, (sh - size - 30) / 2); let R, x, y; el.style.setProperty('--s', size + 'px'); el.style.setProperty('--lf', big ? '14px' : '12px');
   if (!t) {
     R = Math.max(88, Math.min(big ? 124 : 100, side)); [x, y] = m.pads[ui.pad];
@@ -94,9 +94,10 @@ function ring(force) {
 function place(fresh) { // the ring follows its tower while the map moves, and stays on the stage
   if (!spot) return; const [sx, sy] = toStage(spot.x, spot.y); if (sx < -30 || sy < -30 || sx > sw + 30 || sy > sh + 30) { if (!fresh) close(); return; }
   const pl = $('plate'), h = pl.offsetHeight + 8, need = spot.up + spot.down, low = sy > sh / 2, clip = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)); let a = spot.up, b = sh - spot.down, out = false;
-  if (need + h <= sh) low ? a += h : b -= h; else out = innerHeight > innerWidth; // make room for the text, or put it under the map on an upright phone
+  if (need + h <= sh) low ? a += h : b -= h; else if (innerHeight > innerWidth) { out = true; b += $('bot').offsetHeight - h; } // make room for the text; on a small upright phone the ring borrows the space of the wave panel
+  $('app').classList.toggle('over', out);
   const x = clip(sx, spot.mx, sw - spot.mx), y = clip(sy, a, b); $('ring').style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
-  const s = pl.style, up = low && !out; s.top = out ? 'calc(100% + 4px)' : up ? '6px' : 'auto'; s.bottom = out || up ? 'auto' : '6px'; $('notes').style.visibility = up ? 'hidden' : '';
+  const s = pl.style, up = low && !out; s.top = out ? sh + $('bot').offsetHeight - h + 4 + 'px' : up ? '6px' : 'auto'; s.bottom = out || up ? 'auto' : '6px'; $('notes').style.visibility = up ? 'hidden' : '';
 }
 function show(i) { const it = items[i]; $('plate').innerHTML = (it ? it.info + (touch && armed === i ? ' <b>Tap again to confirm.</b>' : '') : items.base) || ''; ui.r = it && it.r || 0; items.forEach((o, j) => o.b.classList.toggle('on', touch && armed === j)); }
 function choose(i) { const it = items[i]; if (!it || it.b.disabled) return; it.act(); ring(); }
@@ -131,7 +132,7 @@ for (const k of ['pointerup', 'pointercancel']) board.addEventListener(k, e => {
 board.addEventListener('pointerleave', () => { ui.hover = ui.mouse = null; });
 board.addEventListener('wheel', e => { e.preventDefault(); zoomTo(to.k * Math.exp(-e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .01 : .0016)), e.clientX - left0, e.clientY - top0); }, { passive: false });
 board.addEventListener('click', e => {
-  if (moved) { moved = false; return; } if (ended(g) || counting() || watch != null) return; const p = at(e); if (ui.spell) { act('x', ui.spell, p.x, p.y); ui.spell = null; return; }
+  if (moved) { moved = false; return; } if (ended(g) || counting() || watch != null) return; const p = at(e); if (ui.spell) { tip(''); act('x', ui.spell, p.x, p.y); ui.spell = null; return; }
   if (ui.rally) { const t = ui.rally; drop(); if (Math.hypot(p.x - t.x, p.y - t.y) > rallyReach(t) + 8) tip('The squad stays where it is.', 2); else if (!act('r', t.pad, p.x, p.y)) tip('No road there. The squad stays where it is.', 3); return; }
   open(padNear(p));
 });
@@ -197,14 +198,14 @@ const disc = n => [0, 1, 2].map(i => `<svg aria-hidden="true"><use href="#m${i <
 const canPick = () => !room || (room.isHost && room.phase === 'lobby' && room.status === 'in');
 function chart() {
   if (chap == null || chap >= CHAPTERS.length) chap = chapOf(pick.map); const box = $('chart'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const camp = MODES[pick.mode].campaign, open = reach(), key = [chap, w, h, pick.mode, pick.diff, !!pick.co, !!room, open].join();
-  $('oMap').querySelectorAll('.m').forEach(b => b.setAttribute('aria-pressed', +b.dataset.map === pick.map)); $('oMap').classList.toggle('look', !canPick()); if (key === chartKey) return; chartKey = key;
-  const C = CHAPTERS[chap], ids = MAPS.map((_, i) => i).filter(i => chapOf(i) === chap), small = w < 620 || h < 330, pad = small ? 14 : 30, aw = w - pad * 2;
-  $('chName').textContent = `${ROMAN[chap]}. ${C.name}`; $('chSub').textContent = C.sub; const band = $('plateT').offsetTop + $('plateT').offsetHeight + (small ? 4 : 14), ah = h - band - (small ? 14 : 26); $('chPrev').disabled = !chap; $('chNext').disabled = chap === CHAPTERS.length - 1;
+  $('oMap').querySelectorAll('.m').forEach(b => b.setAttribute('aria-pressed', +b.dataset.map === pick.map)); $('oMap').classList.toggle('look', !canPick()); const C = CHAPTERS[chap]; $('chSub').textContent = room ? `Chosen: ${noOf(pick.map)}. ${MAPS[pick.map].name}` : C.sub; if (key === chartKey) return; chartKey = key;
+  const ids = MAPS.map((_, i) => i).filter(i => chapOf(i) === chap), small = w < 620 || h < 330, pad = small ? 14 : 30, aw = w - pad * 2;
+  $('chName').textContent = `${ROMAN[chap]}. ${C.name}`; const band = $('plateT').offsetTop + $('plateT').offsetHeight + (small ? 4 : 14), ah = h - band - (small ? 14 : 26); $('chPrev').disabled = !chap; $('chNext').disabled = chap === CHAPTERS.length - 1;
   $('chNav').innerHTML = CHAPTERS.map((c, i) => `<button data-ch="${i}" aria-pressed="${i === chap}" title="${c.name}">${ROMAN[i]}</button>`).join('');
   // the grid that gives the largest pictures
-  const n = ids.length; let G = null; for (let rows = 1; rows <= Math.min(n, 6); rows++) { const cols = Math.ceil(n / rows), cw = aw / cols, ch = ah / rows, named = cw >= 104 && ch >= 84, lab = named ? (small ? 50 : 58) : (small ? 38 : 44), tw = Math.min(cw - (named ? 18 : 12), (ch - lab) * 12 / 7, 168), s = tw + (named ? 14 : 0); if (!G || s > G.s) G = { s, rows, cols, cw, ch, named, lab, tw: Math.max(30, tw) }; }
+  const n = ids.length; let G = null; for (let rows = 1; rows <= Math.min(n, 6); rows++) { const cols = Math.ceil(n / rows), cw = aw / cols, ch = ah / rows, named = cw >= 104 && ch >= 84, lab = named ? (small ? 50 : 58) : (small ? 38 : 44), tw = Math.min(cw - (named ? 18 : 12), (ch - lab) * 12 / 7, 168), s = tw + (named ? small ? 6 : 14 : 0); if (!G || s > G.s) G = { s, rows, cols, cw, ch, named, lab, tw: Math.max(30, tw) }; }
   const r = rngOf(chap * 131 + 9), jx = Math.max(0, Math.min(26, (G.cw - G.tw) / 2 - 8)) * (small ? .5 : 1), jy = Math.max(0, Math.min(18, (G.ch - G.tw * 7 / 12 - G.lab) / 2)), pts = ids.map((_, i) => { const row = i / G.cols | 0, inRow = row === G.rows - 1 ? n - row * G.cols : G.cols, k = i % G.cols, col = row % 2 ? inRow - 1 - k : k, step = aw / inRow; return [pad + step * (col + .5) + (r() * 2 - 1) * jx, band + G.ch * (row + .5) + (r() * 2 - 1) * jy]; });
-  const el = $('oMap'); el.style.setProperty('--w', G.tw + 'px'); el.style.setProperty('--mf1', small ? '14px' : '17px'); thumbs = [];
+  const el = $('oMap'); el.style.setProperty('--w', G.tw + 'px'); el.style.setProperty('--cw', Math.min(G.cw - 6, G.tw + 60) + 'px'); el.style.setProperty('--mf1', small ? '14px' : '17px'); thumbs = [];
   el.innerHTML = ids.map((i, j) => { const m = MAPS[i], ok = isOpen(i), won = medalsOn(m), wave = bestOf(m, pick.mode, pick.diff, pick.co).wave; return `<button class="m${ok ? '' : ' shut'}" data-map="${i}" style="left:${pts[j][0].toFixed(1)}px;top:${pts[j][1].toFixed(1)}px" aria-pressed="${i === pick.map}" title="${m.name}" aria-label="Battle ${noOf(i)}, ${m.name}${ok ? camp ? `, ${won} of 3 medals` : '' : ', not open yet'}"><canvas width="240" height="140"></canvas>${ok ? '' : '<svg class="lk" viewBox="0 0 20 20"><path d="M4 9h12v9H4zM6 9V6a4 4 0 0 1 8 0v3h-2V6a2 2 0 0 0-4 0v3z"/></svg>'}<span class="n">${G.named ? `${noOf(i)}. ${m.name}` : noOf(i)}</span><span class="aw">${camp ? disc(won) : wave ? `Wave ${wave}` : ''}</span></button>`; }).join('');
   el.querySelectorAll('canvas').forEach((cv, j) => thumbs.push([cv, ids[j]])); let last = -1; ids.forEach((i, j) => { if (i <= open && camp) last = j; }); paper($('paper'), w, h, chap, pts, camp ? last : n, band, G.tw); setTimeout(thumb, 0);
 }
