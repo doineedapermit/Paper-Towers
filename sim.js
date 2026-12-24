@@ -181,12 +181,13 @@ const M = g => MAPS[g.map];
 // Which road an enemy takes. On a railway map, wheels ride the rails and everyone else walks.
 const lane = (m, type, p) => m.rail ? FOES[type].wheels ? 0 : 1 + p % (m.paths.length - 1) : p % m.paths.length;
 const towerAt = (g, pad) => g.towers.find(t => t.pad === pad);
+const inTunnel = (r, d) => (r.dark || []).some(z => d > z[0] && d < z[1]); // stretches of road nobody can fight on
 // Where a dugout's soldiers stand: the nearest bit of road, until somebody sends them elsewhere.
-function postFor(g, t) { if (t.post) return t.post; let b = null, bd = 1e9; for (const r of M(g).paths) for (const p of r.pts) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd && p.x > 20) { bd = d; b = p; } } return b && { x: b.x, y: b.y }; }
+function postFor(g, t) { if (t.post) return t.post; let b = null, bd = 1e9; for (const r of M(g).paths) for (const p of r.pts) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd && p.x > 20 && !inTunnel(r, p.d)) { bd = d; b = p; } } return b && { x: b.x, y: b.y }; }
 const rallyReach = t => Math.round(TOWERS.dugout.lv[0].range * 1.6 * (t.wide || 1)); // the same at every level, so an upgrade never moves anybody
 function rallySpot(g, t, x, y) { // the bit of road nearest to the tap, if this dugout can reach it
   if (!t || t.kind !== 'dugout') return null; const R = rallyReach(t), m = M(g), w = m.w || W, h = m.h || H; let b = null, bd = 60;
-  for (const r of m.paths) for (const p of r.pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd && p.x > 20 && p.x < w - 20 && p.y > 20 && p.y < h - 20 && Math.hypot(p.x - t.x, p.y - t.y) <= R) { bd = d; b = p; } } return b && { x: Math.round(b.x), y: Math.round(b.y) };
+  for (const r of m.paths) for (const p of r.pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd && p.x > 20 && p.x < w - 20 && p.y > 20 && p.y < h - 20 && Math.hypot(p.x - t.x, p.y - t.y) <= R && !inTunnel(r, p.d)) { bd = d; b = p; } } return b && { x: Math.round(b.x), y: Math.round(b.y) };
 }
 function rally(g, t, x, y) {
   if (ended(g) || !g.towers.includes(t)) return false; const p = rallySpot(g, t, x, y); if (!p) return false; t.post = p; retune(g);
@@ -242,7 +243,7 @@ const behind = (f, by) => Math.cos(f.a) * (by.x - f.x) + Math.sin(f.a) * (by.y -
 function hurt(g, f, dmg, pierce, by) {
   if (f.hp <= 0) return 0; const F = FOES[f.type]; let A = f.armor; if (F.front && by && A > 0) { if (behind(f, by)) A = 0; else pierce *= .4; }
   const k = (1 - A * (A > 0 ? 1 - pierce : 1)) * (f.cover ? 1 - .6 * (1 - pierce) : 1), how = k <= .7 ? -1 : F.armor >= .25 && k >= .85 ? 1 : 0;
-  f.hp -= dmg * k * (1 + (f.vulnT > 0 ? f.vuln : 0)) * (f.spot ? .67 : 1) * (f.ward ? .25 : 1) * (F.boss && f.setT > 0 ? 1.5 : 1); if (how >= 0) f.flash = .08;
+  f.hp -= dmg * k * (1 + (f.vulnT > 0 ? f.vuln : 0)) * (f.spot ? .67 : 1) * (f.lit ? 1.5 : 1) * (f.ward ? .25 : 1) * (F.boss && f.setT > 0 ? 1.5 : 1); if (how >= 0) f.flash = .08;
   if (f.hp <= 0) {
     const pay = f.free ? 0 : earn(g, F.gold + (by ? abil(by, 'bounty') : 0) + (F.prize ? Math.round(F.prize * Math.max(0, 1 - f.d / f.road.len / .75)) : 0)); g.kills++;
     g.fx.push({ k: 'pop', x: f.x, y: f.y, t: .65, type: f.type, seed: f.id }, ...(pay ? [{ k: 'text', x: f.x, y: f.y - 16, s: '+' + pay, t: .8 }] : [])); g.ev.push(F.wheels || F.fly ? 'boom' : 'pop');
@@ -282,7 +283,7 @@ const TRICKS = {
     f.setT -= dt; if ((f.loadT -= dt) > 0) return; f.loadT = z.gap; const t = best(); if (!t) return; f.boom = .3; for (const o of g.towers) if (Math.hypot(o.x - t.x, o.y - t.y) < z.r) o.stun = Math.max(o.stun, z.stun); g.fx.push({ k: 'lob', x: f.x, y: f.y - 14, tx: t.x, ty: t.y - 8, t: .35 }, { k: 'blast', x: t.x, y: t.y - 8, r: Math.max(30, z.r * .8), t: .55 }); g.ev.push('boom');
   },
   drop(g, f) { // the road nearest to the plane, somewhere in its middle
-    if (f.used || f.d < f.road.len * .42) return; f.used = true; let b = null, bp = 0, bd = 1e9; M(g).paths.forEach((r, i) => { if (M(g).rail && !i) return; for (const q of r.pts) { const d = Math.hypot(q.x - f.x, q.y - f.y); if (d < bd && q.d > r.len * .25 && q.d < r.len * .7) { bd = d; b = q; bp = i; } } });
+    if (f.used || f.d < f.road.len * .42) return; f.used = true; let b = null, bp = 0, bd = 1e9; M(g).paths.forEach((r, i) => { if (M(g).rail && !i) return; for (const q of r.pts) { const d = Math.hypot(q.x - f.x, q.y - f.y); if (d < bd && q.d > r.len * .25 && q.d < r.len * .7 && !inTunnel(r, q.d)) { bd = d; b = q; bp = i; } } });
     if (b) for (let i = 0; i < 5; i++) { spawn(g, 'para', bp, b.d - 40 + i * 20, f.w, f.free); const o = g.foes[g.foes.length - 1], q = pointAt(o.road, o.d); o.x = q.x; o.y = q.y; o.a = q.a; o.fall = 1.3 + i * .22; o.under = true; }
   },
   launch(g, f, F, dt) { if (f.d > 40 && f.d < f.road.len * .8 && (f.healT -= dt) <= 0) { f.healT = 7; for (const o of [0, 26]) spawn(g, 'plane', 0, f.d + 10 - o, f.w, true); } },
