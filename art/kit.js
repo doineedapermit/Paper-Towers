@@ -32,7 +32,8 @@ const MAT = { // what a surface is made of: detail layer, gloss, metal
   wood: [1, .18, 0], cloth: [2, .06, 0], steel: [3, .55, .75], iron: [3, .38, .45], paint: [3, .42, .12], brass: [3, .7, .9], stone: [4, .12, 0], plaster: [4, .08, 0], burlap: [5, .05, 0], slate: [6, .34, 0], brick: [7, .1, 0], skin: [0, .25, 0], leather: [0, .42, 0], fur: [10, .2, 0], dirt: [11, .05, 0], glass: [0, .95, .2], glow: [0, 0, 0, 1], canvas: [2, .1, 0], straw: [5, .1, 0], leaf: [8, .1, 0],
 };
 class Kit {
-  constructor(seed = 1) { this.p = []; this.n = []; this.c = []; this.m = []; this.b = []; this.u = []; this.i = []; this.M = I(); this.bn = [0, 0, 1, 0]; this.mt = MAT.wood; this.r = rnd(seed); this.jit = .06; }
+  constructor(seed = 1, lo = 0) { this.lo = lo; // lo: 0 close up, 1 at normal zoom, 2 far away and for shadows
+    this.p = []; this.n = []; this.c = []; this.m = []; this.b = []; this.u = []; this.i = []; this.M = I(); this.bn = [0, 0, 1, 0]; this.mt = MAT.wood; this.r = rnd(seed); this.jit = .06; }
   // run fn with everything moved, turned or bound to a bone
   on(x, y, z, ry, rz, rx, s, fn) { if (typeof ry === 'function') { fn = ry; ry = rz = rx = 0; s = 1; } else if (typeof rz === 'function') { fn = rz; rz = rx = 0; s = 1; } else if (typeof rx === 'function') { fn = rx; rx = 0; s = 1; } else if (typeof s === 'function') { fn = s; s = 1; } const o = this.M; this.M = mul(o, at(x, y, z, ry, rz, rx, s)); fn(this); this.M = o; return this; }
   bone(i, fn) { const o = this.bn; this.bn = [i, i, 1, 0]; fn(this); this.bn = o; return this; }
@@ -43,7 +44,7 @@ class Kit {
   t(a, b, c) { this.i.push(a, b, c); }
   q(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
   // a bevelled block, centred. Edges are a touch lighter, as if rubbed.
-  box(w, h, d, col, bev = Math.min(w, h, d) * .16, edge = .2) {
+  box(w, h, d, col, bev = Math.min(w, h, d) * .16, edge = .2) { if (this.lo && (this.lo > 1 || Math.max(w, h, d) * hyp(this.M[0], this.M[1], this.M[2]) < 9)) bev = 0;
     const c = this.tone(col), e = lite(c, edge), X = w / 2, Y = h / 2, Z = d / 2, b = Math.min(bev, X * .98, Y * .98, Z * .98), S = [-1, 1], long = w >= d ? (w >= h ? 0 : 1) : d >= h ? 2 : 1, uo = this.r() * 90;
     const uv = (x, y, z, ax) => { const a = [x, y, z], o = [0, 1, 2].filter(k => k !== ax), L = o.includes(long) ? long : o[0], O = o.find(k => k !== L); return [a[L] + uo, a[O] + uo * .7]; };
     const P = (sx, sy, sz, ax, cc) => { const p = [sx * (ax === 0 ? X : X - b), sy * (ax === 1 ? Y : Y - b), sz * (ax === 2 ? Z : Z - b)], n = [0, 0, 0]; n[ax] = [sx, sy, sz][ax]; const [u, w2] = uv(...p, ax); return this.v(...p, ...n, cc, u, w2); };
@@ -55,7 +56,7 @@ class Kit {
     return this;
   }
   // a turned shape round the y axis: profile [[radius, height], ...] from bottom to top. Sharp corners stay sharp.
-  lathe(pr, seg, col, o = {}) {
+  lathe(pr, seg, col, o = {}) { seg = this.few(seg, o.a1 == null ? 5 : 2); if (this.lo > 1 && pr.length > 7) pr = pr.filter((q, i) => !i || i === pr.length - 1 || i % 2 === 0 || q[2]);
     const c0 = this.tone(col), a0 = o.a0 || 0, a1 = o.a1 == null ? PI * 2 : o.a1, nrm = pr.slice(1).map((q, i) => { const dr = q[0] - pr[i][0], dy = q[1] - pr[i][1], l = hyp(dr, dy) || 1; return [dy / l, -dr / l]; }), uo = this.r() * 50; let L = 0;
     for (let i = 0; i < nrm.length; i++) {
       const A = pr[i], B = pr[i + 1], n = nrm[i], sm = (a, b) => a && b && a[0] * b[0] + a[1] * b[1] > (o.sharp || .72) ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : null, na = sm(nrm[i - 1], n) || n, nb = sm(n, nrm[i + 1]) || n, l = hyp(B[0] - A[0], B[1] - A[1]), ca = A[2] ? hex(A[2]) : c0, cb = A[2] ? hex(A[2]) : c0, ed = l < (o.edge || 0) ? .22 : 0, base = this.p.length / 3;
@@ -65,9 +66,10 @@ class Kit {
     return this;
   }
   cyl(r0, r1, h, seg, col, b = Math.min(r0, r1) * .14) { return this.lathe([[0, 0], [r0 - b, 0], [r0, b], [r1, h - b], [r1 - b, h], [0, h]], seg, col, { edge: b * 1.7, sharp: .8 }); }
-  ball(r, seg, col, sy = 1) { const p = []; for (let i = 0; i <= seg / 2; i++) { const a = -PI / 2 + PI * i / (seg / 2); p.push([Math.max(0, cos(a) * r), sin(a) * r * sy]); } return this.lathe(p, seg, col, { sharp: -1 }); }
+  few(n, least = 4) { return this.lo ? Math.min(n, Math.max(least, Math.ceil(n * (this.lo > 1 ? .42 : .62)))) : n; }
+  ball(r, seg, col, sy = 1) { if (this.lo && r * hyp(this.M[0], this.M[1], this.M[2]) < (this.lo > 1 ? .95 : .45)) { this.tone(col); return this; } seg = this.few(seg, 5); const p = []; for (let i = 0; i <= seg / 2; i++) { const a = -PI / 2 + PI * i / (seg / 2); p.push([Math.max(0, cos(a) * r), sin(a) * r * sy]); } return this.lathe(p, seg, col, { sharp: -1 }); }
   // a flat outline in x and y given some thickness in z, with bevelled rims
-  slab(poly, d, col, bev = .6, edge = .2) {
+  slab(poly, d, col, bev = .6, edge = .2) { if (this.lo > 1) bev = 0;
     const c = this.tone(col), e = lite(c, edge), n = poly.length; let ar = 0; for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; ar += a[0] * b[1] - a[1] * b[0]; } const P0 = ar < 0 ? poly.slice().reverse() : poly;
     const nr = P0.map((p, i) => { const q = P0[(i + 1) % n], x = q[0] - p[0], y = q[1] - p[1], l = hyp(x, y) || 1; return [y / l, -x / l]; }), ins = P0.map((p, i) => { const a = nr[(i + n - 1) % n], b = nr[i], k = bev / Math.max(.35, 1 + a[0] * b[0] + a[1] * b[1]); return [p[0] - (a[0] + b[0]) * k, p[1] - (a[1] + b[1]) * k]; });
     const tri = T.ShapeUtils.triangulateShape(ins.map(p => new T.Vector2(p[0], p[1])), []), Z = d / 2;
@@ -77,6 +79,7 @@ class Kit {
     return this;
   }
   tube(pts, r, col, seg = 5, caps = true) { // a pipe, rope or branch through points; r may be a function of 0..1
+    if (this.lo) { seg = Math.min(seg, this.lo > 1 ? 3 : 4); const st = this.lo > 1 ? 3 : 2; if (pts.length > 8) pts = pts.filter((q, i) => i % st === 0 || i === pts.length - 1); }
     const c = this.tone(col), n = pts.length, R = typeof r === 'function' ? r : () => r; let up = [0, 1, 0], L = 0; const base = this.p.length / 3;
     for (let i = 0; i < n; i++) { const d = norm(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])); let s = cross(d, up); if (hyp(...s) < .1) s = cross(d, [1, 0, 0]); s = norm(s); up = norm(cross(s, d)); if (i) L += hyp(...sub(pts[i], pts[i - 1])); const q = R(i / (n - 1)); for (let j = 0; j <= seg; j++) { const a = j / seg * PI * 2, x = cos(a), y = sin(a), N = [s[0] * x + up[0] * y, s[1] * x + up[1] * y, s[2] * x + up[2] * y]; this.v(pts[i][0] + N[0] * q, pts[i][1] + N[1] * q, pts[i][2] + N[2] * q, ...N, c, L, a * q); } }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = base + i * (seg + 1) + j; this.q(a, a + seg + 1, a + seg + 2, a + 1); }
@@ -87,31 +90,46 @@ class Kit {
   // a beam of square timber from a to b
   beam(a, b, w, col, h = w) { const d = sub(b, a), l = hyp(...d); return this.on((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(d[2], d[0]), Math.asin(d[1] / l), 0, k => k.box(l, h, w, col, Math.min(w, h) * .18, .25)); }
   // a filled sandbag, lying along x
-  sack(l, h, d, col, sg = 8) {
+  sack(l, h, d, col, sg = 8) { if (this.lo) sg = this.lo > 1 ? 4 : 6;
     const c = this.tone(col), base = this.p.length / 3, m = this.mt; this.mt = MAT.burlap; const sag = this.r() * .12, tw = (this.r() - .5) * .2, rg = sg - 2;
     for (let i = 0; i <= rg; i++) for (let j = 0; j <= sg; j++) { const u = i / rg * 2 - 1, a = j / sg * PI * 2, f = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 3.4)), .42), y = Math.sign(sin(a)) * Math.pow(Math.abs(sin(a)), .72), z = Math.sign(cos(a)) * Math.pow(Math.abs(cos(a)), .62), pin = .12 + .88 * f, X = u * l / 2, Y = y * h / 2 * pin * (1 - sag * (1 - u * u)), Z = z * d / 2 * (.32 + .68 * f) + tw * X; const N = norm([Math.sign(u) * Math.pow(Math.abs(u), 5) * 1.4, sin(a) * d / h, cos(a)]); this.v(X, Y, Z, ...N, Math.abs(u) > .97 ? dark(c, .3) : y > .4 ? lite(c, .12) : c, X, a * d * .4); }
     for (let i = 0; i < rg; i++) for (let j = 0; j < sg; j++) { const a = base + i * (sg + 1) + j; this.q(a, a + sg + 1, a + sg + 2, a + 1); } this.mt = m; return this;
   }
   // any curved sheet: f(u, v) gives a point; both sides are drawn
-  sheet(f, nu, nv, col, o = {}) {
+  sheet(f, nu, nv, col, o = {}) { if (this.lo) { const k = this.lo > 1 ? .45 : .65; nu = Math.ceil(nu * k); nv = Math.ceil(nv * k); }
     const c = this.tone(col), c2 = o.back ? hex(o.back) : dark(c, .18), e = .01, cf = o.col, fx = o.flex;
     for (const s of o.one ? [1] : [1, -1]) { const base = this.p.length / 3; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = i / nu, v = j / nv, p = f(u, v), a = sub(f(Math.min(1, u + e), v), f(Math.max(0, u - e), v)), b = sub(f(u, Math.min(1, v + e)), f(u, Math.max(0, v - e))), n = norm(cross(b, a)), bn = o.bn ? o.bn(u, v) : fx ? [this.bn[0], this.bn[1], this.bn[2], fx(u, v)] : this.bn, q = o.thick ? o.thick / 2 * s : 0; this.v(p[0] + n[0] * q, p[1] + n[1] * q, p[2] + n[2] * q, n[0] * s, n[1] * s, n[2] * s, cf ? cf(u, v, s) || (s > 0 ? c : c2) : s > 0 ? c : c2, u * (o.su || 10), v * (o.sv || 10), bn); } for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = base + i * (nv + 1) + j; s > 0 ? this.q(a, a + 1, a + nv + 2, a + nv + 1) : this.q(a, a + nv + 1, a + nv + 2, a + 1); } }
     return this;
   }
   // carve a smooth body from soft volumes. Each: { d(x,y,z), c colour, b bone or (x,y,z)=>[b0,b1,w], k how softly it joins, m material }
-  carve(prims, lo, hi, vox) {
+  carve(prims, lo, hi, vox) { if (this.lo > 1 && prims.every(q => q.cut || q.d.lo)) return this.blocks(prims);
     const nx = Math.ceil((hi[0] - lo[0]) / vox) + 1, ny = Math.ceil((hi[1] - lo[1]) / vox) + 1, nz = Math.ceil((hi[2] - lo[2]) / vox) + 1, F = new Float32Array(nx * ny * nz), np = prims.length;
-    const dist = (x, y, z) => { let d = 1e9; for (let i = 0; i < np; i++) { const q = prims[i], e = q.d(x, y, z), k = q.k == null ? 1 : q.k; if (d > 1e8) d = e; else if (q.cut) d = Math.max(d, -e); else { const h = Math.max(k - Math.abs(d - e), 0); d = Math.min(d, e) - (k > 0 ? h * h / (4 * k) : 0); } } return d; };
-    for (let k = 0, i = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let l = 0; l < nx; l++, i++) F[i] = dist(lo[0] + l * vox, lo[1] + j * vox, lo[2] + k * vox);
+    const ds = prims.map(q => q.d), ks = prims.map(q => q.cut ? -1 : q.k == null ? 1 : q.k);
+    // only the volumes near a block of cells are asked about it; blocks wholly inside or outside are skipped
+    const B = 4, R = vox * B * .87 + vox, bx = Math.ceil(nx / B), by = Math.ceil(ny / B), bz = Math.ceil(nz / B), near = new Array(bx * by * bz), every = ds.map((q, i) => i); let use = every;
+    const dist = (x, y, z) => { let d = 1e6; for (let j = 0; j < use.length; j++) { const i = use[j], e = ds[i](x, y, z), k = ks[i]; if (k < 0) { if (-e > d) d = -e; continue; } const g = d - e, h = k - (g < 0 ? -g : g); if (e < d) d = e; if (h > 0) d -= h * h / (4 * k); } return d; };
+    const E = new Float64Array(np); for (let c = 0, q = 0; c < bz; c++) for (let b = 0; b < by; b++) for (let a = 0; a < bx; a++, q++) { const x = lo[0] + (a * B + B / 2 - .5) * vox, y = lo[1] + (b * B + B / 2 - .5) * vox, z = lo[2] + (c * B + B / 2 - .5) * vox; let m = 1e9; for (let i = 0; i < np; i++) { E[i] = ds[i](x, y, z); if (ks[i] >= 0 && E[i] < m) m = E[i]; }
+      const far = m > R + 2.5, skip = far; if (!skip) { use = near[q] = every.filter(i => ks[i] < 0 || E[i] < m + 2 * R + 2.5); } const x1 = Math.min(nx, a * B + B), y1 = Math.min(ny, b * B + B), z1 = Math.min(nz, c * B + B); for (let k = c * B; k < z1; k++) for (let j = b * B; j < y1; j++) for (let l = a * B; l < x1; l++) F[l + j * nx + k * nx * ny] = skip ? m : dist(lo[0] + l * vox, lo[1] + j * vox, lo[2] + k * vox); }
     const id = new Int32Array(nx * ny * nz).fill(-1), sx = 1, sy = nx, sz = nx * ny, mt = this.mt;
     for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let l = 0; l < nx - 1; l++) {
       const o = l + j * sy + k * sz; let n = 0, X = 0, Y = 0, Z = 0; const f = [F[o], F[o + 1], F[o + sy], F[o + sy + 1], F[o + sz], F[o + sz + 1], F[o + sz + sy], F[o + sz + sy + 1]]; let neg = 0; for (const q of f) if (q < 0) neg++; if (!neg || neg === 8) continue;
       for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) if (!(a & bit)) { const b = a | bit, p = f[a], q = f[b]; if (p < 0 !== q < 0) { const t = p / (p - q); X += (a & 1) + (bit === 1 ? t : 0); Y += (a >> 1 & 1) + (bit === 2 ? t : 0); Z += (a >> 2 & 1) + (bit === 4 ? t : 0); n++; } }
-      const x = lo[0] + (l + X / n) * vox, y = lo[1] + (j + Y / n) * vox, z = lo[2] + (k + Z / n) * vox, e = vox * .5, N = norm([dist(x + e, y, z) - dist(x - e, y, z), dist(x, y + e, z) - dist(x, y - e, z), dist(x, y, z + e) - dist(x, y, z - e)]);
-      let b = prims[0], bd = 1e9; for (const q of prims) if (!q.cut) { const d = q.d(x, y, z) - (q.pri || 0); if (d < bd) { bd = d; b = q; } } let c = typeof b.c === 'function' ? b.c(x, y, z) : hex(b.c); const g = 1 + (noise(x * .9 + 31, y * .9 + z * .7) - .5) * .16; c = [c[0] * g, c[1] * g, c[2] * g]; this.mt = b.m ? MAT[b.m] : mt; const bb = typeof b.b === 'function' ? b.b(x, y, z) : [b.b || 0, b.b || 0, 1]; const ax = Math.abs(N[0]) > Math.abs(N[2]) ? z : x;
+      use = near[(l / B | 0) + (j / B | 0) * bx + (k / B | 0) * bx * by] || every; const x = lo[0] + (l + X / n) * vox, y = lo[1] + (j + Y / n) * vox, z = lo[2] + (k + Z / n) * vox, e = vox * .5, N = norm([dist(x + e, y, z) - dist(x - e, y, z), dist(x, y + e, z) - dist(x, y - e, z), dist(x, y, z + e) - dist(x, y, z - e)]);
+      let b = prims[0], bd = 1e9; for (const u of use) { const q = prims[u]; if (q.cut) continue; const d = q.d(x, y, z) - (q.pri || 0); if (d < bd) { bd = d; b = q; } } let c = typeof b.c === 'function' ? b.c(x, y, z) : hex(b.c); const g = 1 + (noise(x * .9 + 31, y * .9 + z * .7) - .5) * .16; c = [c[0] * g, c[1] * g, c[2] * g]; this.mt = b.m ? MAT[b.m] : mt; const bb = typeof b.b === 'function' ? b.b(x, y, z) : [b.b || 0, b.b || 0, 1]; const ax = Math.abs(N[0]) > Math.abs(N[2]) ? z : x;
       id[o] = this.v(x, y, z, ...N, c, ax, y, [bb[0], bb[1], bb[2], b.fx ? b.fx(x, y, z) : 0]);
     }
     for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let l = 1; l < nx - 1; l++) { const o = l + j * sy + k * sz, a = F[o] < 0; for (const [d, u, v] of [[sx, sy, sz], [sy, sz, sx], [sz, sx, sy]]) { if (a === F[o + d] < 0) continue; const q = [id[o], id[o - u], id[o - u - v], id[o - v]]; if (q.some(i => i < 0)) continue; a ? this.q(q[0], q[1], q[2], q[3]) : this.q(q[3], q[2], q[1], q[0]); } }
+    this.mt = mt; return this;
+  }
+  // the same body from a handful of plain volumes, for figures a few dozen pixels high
+  blocks(prims) {
+    const mt = this.mt; for (const b of prims) { if (b.cut) continue; const [kind, ...a] = b.d.lo; if (kind === 'egg' && Math.max(...a[1]) < 1.02 || kind === 'cap' && a[2] < .8) continue; this.mt = b.m ? MAT[b.m] : mt; const col = (x, y, z) => { const c = typeof b.c === 'function' ? b.c(x, y, z) : hex(b.c); return c; };
+      const V = (p, n) => { const bb = typeof b.b === 'function' ? b.b(...p) : [b.b || 0, b.b || 0, 1]; return this.v(...p, ...norm(n), col(...p), p[0], p[1], [bb[0], bb[1], bb[2], b.fx ? b.fx(...p) : 0]); };
+      const face = (a, b, c) => { const P = i => this.p.slice(i * 3, i * 3 + 3), n = cross(sub(P(b), P(a)), sub(P(c), P(a))), m = add(add(this.n.slice(a * 3, a * 3 + 3), this.n.slice(b * 3, b * 3 + 3)), this.n.slice(c * 3, c * 3 + 3)); dot(n, m) < 0 ? this.t(a, c, b) : this.t(a, b, c); }, rings = (L, seg) => { const id = L.map(r => Array.from({ length: seg }, (_, j) => { const t = j / seg * PI * 2 + .3; return r.w === 0 ? null : V(...r.f(cos(t), sin(t))); })), end = L.map(r => r.w === 0 ? V(...r.f(0, 0)) : -1); for (let i = 1; i < L.length; i++) for (let j = 0; j < seg; j++) { const k = (j + 1) % seg; if (!id[i - 1][j] && id[i - 1][j] !== 0) face(end[i - 1], id[i][k], id[i][j]); else if (!id[i][j] && id[i][j] !== 0) face(id[i - 1][j], id[i - 1][k], end[i]); else { face(id[i - 1][j], id[i - 1][k], id[i][k]); face(id[i - 1][j], id[i][k], id[i][j]); } } };
+      if (kind === 'cap') { const [A, B, r0, r1] = a, d = norm(sub(B, A)); let s = cross(d, Math.abs(d[1]) > .8 ? [1, 0, 0] : [0, 1, 0]); s = norm(s); const u = cross(d, s), mid = [0, 1, 2].map(i => (A[i] + B[i]) / 2), ring = (o, r, tilt) => ({ f: (c, q) => { const n = [0, 1, 2].map(i => u[i] * c + s[i] * q); return [[0, 1, 2].map(i => o[i] + n[i] * r), n.map((v, i) => v + d[i] * tilt)]; } }); rings([{ w: 0, f: () => [add(A, d, -r0 * .8), d.map(v => -v)] }, ring(A, r0 * 1.04, -.35), ...(r0 < 2 ? [] : [ring(mid, (r0 + r1) / 2 * 1.06, 0)]), ring(B, r1 * 1.04, .35), { w: 0, f: () => [add(B, d, r1 * .8), d] }], 5); }
+      else if (kind === 'egg') { const [c, r] = a, L = []; const big = Math.max(...r) > 4 ? 7 : 5, n = Math.max(...r) > 4 ? 4 : 3; for (let i = 0; i <= n; i++) { const t = -PI / 2 + PI * i / n, y = sin(t), q = cos(t); L.push(i === 0 || i === n ? { w: 0, f: () => [[c[0], c[1] + r[1] * y, c[2]], [0, y, 0]] } : { f: (u, v) => [[c[0] + r[0] * q * u * 1.06, c[1] + r[1] * y, c[2] + r[2] * q * v * 1.06], [q * u / r[0], y / r[1], q * v / r[2]]] }); } rings(L, big); }
+      else if (kind === 'cone') { const [y0, y1, r0, r1, sx, sz, cx, cz] = a, ring = (y, r) => ({ f: (u, v) => [[cx + u * r * sx * 1.03, y, cz + v * r * sz * 1.03], [u / sx, .15, v / sz]] }); rings([{ w: 0, f: () => [[cx, y0, cz], [0, -1, 0]] }, ring(y0, r0), ring(y1, r1), { w: 0, f: () => [[cx, y1, cz], [0, 1, 0]] }], 7); }
+      else { const [c, h] = a, o = this.bn; const f = (ax, s) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const p = [0, 0, 0], n = [0, 0, 0]; p[ax] = c[ax] + s * h[ax]; p[(ax + 1) % 3] = c[(ax + 1) % 3] + i * h[(ax + 1) % 3]; p[(ax + 2) % 3] = c[(ax + 2) % 3] + j * h[(ax + 2) % 3]; n[ax] = s; return V(p, n); }); s > 0 ? this.q(...q) : this.q(q[3], q[2], q[1], q[0]); }; for (const ax of [0, 1, 2]) for (const s of [-1, 1]) f(ax, s); this.bn = o; } }
     this.mt = mt; return this;
   }
   // darken the cavities, keep it on the vertices
@@ -124,17 +142,21 @@ class Kit {
     for (let i = 0; i < n; i++) { const p = this.p.slice(i * 3, i * 3 + 3), N = this.n.slice(i * 3, i * 3 + 3); let hit = 0, tot = 0; for (const d of dirs) { const w = dot(d, N); if (w < .12) continue; tot += w; for (let s = 1; s <= far; s++) { const k = v * (.7 + s * 1.05), y = p[1] + N[1] * v * 1.1 + d[1] * k; if (y < floor) { hit += w * .75; break; } const q = at3(p[0] + N[0] * v * 1.1 + d[0] * k, y, p[2] + N[2] * v * 1.1 + d[2] * k); if (q < 0) break; if (G[q]) { hit += w * (1 - (s - 1) / far * .8); break; } } } this.c[i * 4 + 3] = 255 * Math.pow(clamp(1 - hit / (tot || 1) * (o.k || .95)), 1.15); }
     return this;
   }
+  // put coarser versions of the same model behind this one: every version has its own stretch of the index
+  with(...ks) { this.parts = this.parts || [[0, this.i.length]]; for (const k of ks) { const n = this.p.length / 3, s = this.i.length, push = (a, b) => { for (let i = 0; i < b.length; i++) a.push(b[i]); }; push(this.p, k.p); push(this.n, k.n); push(this.c, k.c); push(this.m, k.m); push(this.b, k.b); push(this.u, k.u); for (let i = 0; i < k.i.length; i++) this.i.push(k.i[i] + n); this.parts.push([s, k.i.length]); } return this; }
   geo(inst = 0) {
     const g = inst ? new T.InstancedBufferGeometry() : new T.BufferGeometry(), n = this.p.length / 3, c = new Uint8Array(this.c.length); for (let i = 0; i < c.length; i++) c[i] = clamp(this.c[i], 0, 255); const N = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) N[i * 4 + a] = clamp(this.n[i * 3 + a] * 127, -127, 127);
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('aN', new T.BufferAttribute(N, 4, true)); g.setAttribute('aC', new T.BufferAttribute(c, 4, true)); g.setAttribute('aM', new T.BufferAttribute(new Uint8Array(this.m), 4)); g.setAttribute('aB', new T.BufferAttribute(new Uint8Array(this.b), 4)); g.setAttribute('aU', new T.BufferAttribute(new Float32Array(this.u), 2));
-    g.setIndex(new T.BufferAttribute(n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1)); return g;
+    g.setIndex(new T.BufferAttribute(n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1)); g.userData = { parts: this.parts || [[0, this.i.length]] }; return g;
   }
 }
 // soft volumes for carve()
-const cap = (a, b, r0, r1 = r0) => { const d = sub(b, a), L = dot(d, d); return (x, y, z) => { const px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * d[0] + py * d[1] + pz * d[2]) / L); return hyp(px - d[0] * t, py - d[1] * t, pz - d[2] * t) - lerp(r0, r1, t); }; };
-const egg = (c, r) => { const m = Math.min(...r); return (x, y, z) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2]; const l = hyp(a, b, d), l2 = hyp(a / r[0], b / r[1], d / r[2]); return l < .001 ? -m : l * (l - 1) / l2; }; };
-const cone = (y0, y1, r0, r1, sx = 1, sz = 1, cx = 0) => (x, y, z) => { const t = clamp((y - y0) / (y1 - y0)), r = lerp(r0, r1, t), d = (hyp((x - cx) / sx, z / sz) - r) * Math.min(sx, sz), v = Math.max(y0 - y, y - y1); return v > 0 ? hyp(Math.max(0, d), v) : Math.max(d, v); };
-const rbox = (c, h, r) => (x, y, z) => { const a = Math.abs(x - c[0]) - h[0] + r, b = Math.abs(y - c[1]) - h[1] + r, d = Math.abs(z - c[2]) - h[2] + r; return hyp(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)) + Math.min(0, Math.max(a, b, d)) - r; };
+const root = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);
+const tag = (f, ...lo) => { f.lo = lo; return f; };
+const cap = (a, b, r0, r1 = r0) => { const d = sub(b, a), L = dot(d, d); return tag((x, y, z) => { const px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * d[0] + py * d[1] + pz * d[2]) / L); return root(px - d[0] * t, py - d[1] * t, pz - d[2] * t) - lerp(r0, r1, t); }, 'cap', a, b, r0, r1); };
+const egg = (c, r) => { const m = Math.min(...r); return tag((x, y, z) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2]; const l = root(a, b, d), l2 = root(a / r[0], b / r[1], d / r[2]); return l < .001 ? -m : l * (l - 1) / l2; }, 'egg', c, r); };
+const cone = (y0, y1, r0, r1, sx = 1, sz = 1, cx = 0, cz = 0) => tag((x, y, z) => { const t = clamp((y - y0) / (y1 - y0)), r = lerp(r0, r1, t), d = (root((x - cx) / sx, (z - cz) / sz) - r) * Math.min(sx, sz), v = Math.max(y0 - y, y - y1); return v > 0 ? root(Math.max(0, d), v) : Math.max(d, v); }, 'cone', y0, y1, r0, r1, sx, sz, cx, cz);
+const rbox = (c, h, r) => tag((x, y, z) => { const a = Math.abs(x - c[0]) - h[0] + r, b = Math.abs(y - c[1]) - h[1] + r, d = Math.abs(z - c[2]) - h[2] + r; return root(Math.max(a, 0), Math.max(b, 0), Math.max(d, 0)) + Math.min(0, Math.max(a, b, d)) - r; }, 'rbox', c, h, r);
 // a frame that looks along d, with "up" near p
 const look = (o, d, p) => { d = norm(d); let s = norm(cross(d, p)); const u = cross(s, d); return [d[0], d[1], d[2], u[0], u[1], u[2], s[0], s[1], s[2], o[0], o[1], o[2]]; };
 const inv = m => { const o = [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8], 0, 0, 0]; for (let i = 0; i < 3; i++) o[9 + i] = -(o[i] * m[9] + o[3 + i] * m[10] + o[6 + i] * m[11]); return o; }; // turns only, no scale
