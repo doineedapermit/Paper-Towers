@@ -35,22 +35,32 @@ function beep(k) {
 function tip(s, secs = 3) { $('tip').textContent = s; tipT = secs; }
 
 // ---------- the camera: the whole map by default, closer with the wheel, a pinch or the magnifier ----------
-// cam.x, cam.y is the spot in the middle of the stage and cam.k is screen pixels per world unit. `to` is where it is heading.
-let sw = 960, sh = 560, left0 = 0, top0 = 0, q0 = 1, camMap = -1; const cam = { x: W / 2, y: H / 2, k: 1 }, to = { x: W / 2, y: H / 2, k: 1 };
-const onMap = () => (watch || { g }).g.map, size = () => sizeOf(MAPS[onMap()]), fitK = () => { const z = size(); return Math.min(sw / z.w, sh / z.h); }, maxK = () => Math.max(1.5, fitK() * 2);
+// cam.x, cam.y is the spot in the middle of the stage and cam.k is screen pixels per world unit there. `to` is where it is heading.
+// The 3D view looks down at an angle: lens holds the sine and cosine of that angle and how far away the camera stands. The flat map is the same thing seen from straight above and far off.
+let sw = 960, sh = 560, left0 = 0, top0 = 0, q0 = 1, camMap = -1, deep = false; const cam = { x: W / 2, y: H / 2, k: 1 }, to = { x: W / 2, y: H / 2, k: 1 }, lens = { s: 1, c: 0, f: 1e9, p: Math.PI / 2 }, HALF = Math.tan(12.5 * Math.PI / 180);
+function aimLens() { if (!deep) return Object.assign(lens, { s: 1, c: 0, f: 1e9 }); const wide = Math.max(0, Math.min(1, (sw / sh - .9) / .7)), p = 1.06 - wide * .22; Object.assign(lens, { p, s: Math.sin(p), c: Math.cos(p), f: innerHeight / 2 / HALF }); } // steeper on upright screens, where the map is small
+const down = (sy, H = 0) => (sy * (1 - H * lens.s / lens.f) + H * lens.c) / (lens.s + sy * lens.c / lens.f); // from screen points below the middle to ground points below the middle
+const onMap = () => (watch || { g }).g.map, size = () => sizeOf(MAPS[onMap()]), maxK = () => Math.max(deep ? 2.3 : 1.5, fitK() * 2);
+function fitK() { const z = size(), a = down(-sh / 2), b = down(sh / 2); let k = (b - a) / z.h; for (let i = 0; i < 4; i++) k = Math.min((b - a) / z.h, sw * (1 - Math.min(b, z.h * k / 2 + (a + b) / 2) * lens.c / lens.f) / z.w); return k; }
 const near1 = () => Math.abs(to.k - fitK()) < 1e-3 * fitK(); // showing the whole map?
 function hold(c) { // keep the map inside the stage
-  const z = size(); c.k = Math.max(fitK(), Math.min(maxK(), c.k)); const a = sw / 2 / c.k, b = sh / 2 / c.k; c.x = a * 2 >= z.w - .5 ? z.w / 2 : Math.max(a, Math.min(z.w - a, c.x)); c.y = b * 2 >= z.h - .5 ? z.h / 2 : Math.max(b, Math.min(z.h - b, c.y)); return c;
+  const z = size(); c.k = Math.max(fitK(), Math.min(maxK(), c.k)); const a = down(-sh / 2) / c.k, b = down(sh / 2) / c.k; c.y = b - a >= z.h - .5 ? (z.h - a - b) / 2 : Math.max(-a, Math.min(z.h - b, c.y));
+  const h = sw / 2 / c.k * (1 - Math.min(b, z.h - c.y) * c.k * lens.c / lens.f); c.x = h * 2 >= z.w - .5 ? z.w / 2 : Math.max(h, Math.min(z.w - h, c.x)); return c;
 }
 const comfy = () => size().w > W * 1.1 && Math.min(innerWidth, innerHeight) < 600 ? Math.max(fitK(), sw < 460 ? .44 : .56) : fitK(); // big maps on phones start closer
 function camHome(start) { const m = MAPS[onMap()]; camMap = onMap(); Object.assign(to, { x: m.hq[0], y: m.hq[1], k: start ? comfy() : fitK() }); hold(to); if (start || still) Object.assign(cam, to); }
+const under = (c, sx, sy, h = 0) => { const y = down(sy - sh / 2, h * c.k), q = 1 - (y * lens.c + h * c.k * lens.s) / lens.f; return { x: c.x + (sx - sw / 2) * q / c.k, y: c.y + y / c.k }; }; // the spot of the map under a point of the stage, h above zero
 function zoomTo(k, sx = sw / 2, sy = sh / 2, now) { // keep the spot under the pointer where it is
-  const p = { x: to.x + (sx - sw / 2) / to.k, y: to.y + (sy - sh / 2) / to.k }; to.k = Math.max(fitK(), Math.min(maxK(), k)); to.x = p.x - (sx - sw / 2) / to.k; to.y = p.y - (sy - sh / 2) / to.k; hold(to); if (now || still) Object.assign(cam, to);
+  const p = under(to, sx, sy); to.k = Math.max(fitK(), Math.min(maxK(), k)); const n = under(to, sx, sy); to.x += p.x - n.x; to.y += p.y - n.y; hold(to); if (now || still) Object.assign(cam, to);
 }
-function pan(dx, dy) { to.x -= dx / to.k; to.y -= dy / to.k; hold(to); Object.assign(cam, to); }
+function pan(x0, y0, x1, y1) { const a = under(to, x0, y0), b = under(to, x1, y1); to.x += a.x - b.x; to.y += a.y - b.y; hold(to); Object.assign(cam, to); }
 function glide(dt) { const f = Math.min(1, dt * 14); for (const a of ['x', 'y', 'k']) cam[a] = Math.abs(to[a] - cam[a]) < (a === 'k' ? 1e-4 : .05) ? to[a] : cam[a] + (to[a] - cam[a]) * f; }
-const toStage = (x, y) => [(x - cam.x) * cam.k + sw / 2, (y - cam.y) * cam.k + sh / 2], toPage = (x, y) => { const [a, b] = toStage(x, y); return [a + left0, b + top0]; };
-const at = e => ({ x: cam.x + (e.clientX - left0 - sw / 2) / cam.k, y: cam.y + (e.clientY - top0 - sh / 2) / cam.k });
+const lie = (x, y) => deep && Scene.view && Scene.view.land ? Scene.view.land.foot(x, y) : 0; // how high the ground is there
+function toStage(x, y, up = 0) { // up: height above the ground
+  if (!deep) return [(x - cam.x) * cam.k + sw / 2, (y - up - cam.y) * cam.k + sh / 2]; const h = (lie(x, y) + up) * cam.k, dy = (y - cam.y) * cam.k, q = 1 - (dy * lens.c + h * lens.s) / lens.f; return [(x - cam.x) * cam.k / q + sw / 2, (dy * lens.s - h * lens.c) / q + sh / 2];
+}
+const toPage = (x, y, up) => { const [a, b] = toStage(x, y, up); return [a + left0, b + top0]; };
+function at(e) { const sx = e.clientX - left0, sy = e.clientY - top0; let p = under(cam, sx, sy); if (deep) for (let i = 0, h = 0; i < 6; i++) { h += (lie(p.x, p.y) - h) * .8; p = under(cam, sx, sy, h); } return p; }
 function showSpot(x, y) { const [a, b] = toStage(x, y), m = 70; if (a < m || b < m || a > sw - m || b > sh - m) { Object.assign(to, { x, y }); hold(to); if (still) Object.assign(cam, to); } }
 $('bLook').onclick = () => { if (near1()) { const m = MAPS[onMap()], f = g.foes.length && watch == null ? lead(g.foes) : null; Object.assign(to, f ? { x: f.x, y: f.y } : { x: m.hq[0], y: m.hq[1] }); to.k = Math.max(fitK() * 1.6, .8); hold(to); if (still) Object.assign(cam, to); } else camHome(); };
 function look1() { const all = near1(), b = $('bLook'); if (b.dataset.all === String(all)) return; b.dataset.all = all; b.title = all ? 'Look closer (or use the wheel)' : 'Show the whole map'; b.setAttribute('aria-label', all ? 'Look closer' : 'Show the whole map'); press('bLook', !all); icon(b.firstChild, all ? 'look' : 'whole'); }
@@ -61,13 +71,13 @@ const describe = (t, s) => ({ flame: () => `${s.dps} burn damage a second`, wire
 const close = () => { ui.pad = ui.sel = ui.boost = null; ui.r = 0; armed = -1; ring(); };
 function ring(force) {
   const t = ui.sel, k = t ? ['t', t.id, t.lv, Object.values(t.ab), sw, sh].join() : ui.pad != null ? 'p' + [ui.pad, sw, sh] : ''; if (k === ringKey && !force) return place(); ringKey = k; armed = -1; const el = $('ring'); el.textContent = ''; items = []; spot = null; $('app').classList.remove('over'); $('plate').hidden = !k; if (!k) return;
-  const big = sw > 700 && sh > 430, size = big ? 62 : 46, m = MAPS[g.map], side = Math.min(sw / 2 - 40, (sh - size - 30) / 2); let R, x, y; el.style.setProperty('--s', size + 'px'); el.style.setProperty('--lf', big ? '14px' : '12px');
+  const big = sw > 700 && sh > 430, size = big ? 62 : 46, m = MAPS[g.map], side = Math.min(sw / 2 - 40, (sh - size - 30) / 2); let R, x, y, up = 0; el.style.setProperty('--s', size + 'px'); el.style.setProperty('--lf', big ? '14px' : '12px');
   if (!t) {
     R = Math.max(88, Math.min(big ? 124 : 100, side)); [x, y] = m.pads[ui.pad];
     items = KINDS.map((kind, i) => ({ a: -90 + i * 360 / KINDS.length, kind, pill: TOWERS[kind].name, cost: costOf(g, ui.pad, kind), info: `<b>${TOWERS[kind].name}</b> (${TOWERS[kind].role.toLowerCase()}). ${TOWERS[kind].hint}`, r: TOWERS[kind].lv[0].range * groundOf(g, ui.pad).range * (m.dark && kind !== 'command' ? .82 : 1), boost: kind === 'command' ? TOWERS[kind].lv[0] : null, act: () => { if (act('b', ui.pad, kind)) close(); } }));
     const q = groundOf(g, ui.pad); items.base = q.hint ? `<b>${q.name}.</b> ${q.hint}.` : 'Choose a tower.';
   } else {
-    const T = TOWERS[t.kind], s = statOf(t); R = big ? 96 : 82; x = t.x; y = t.y - 14;
+    const T = TOWERS[t.kind], s = statOf(t); R = big ? 96 : 82; x = t.x; y = t.y; up = 14;
     const wing = i => i ? -28 : -152;
     if (t.lv < 3) items.push({ a: -90, pill: 'Level ' + (t.lv + 1), draw: [t.kind, t.lv + 1, 0], cost: upgradeCost(t), info: `<b>Level ${t.lv + 1}.</b> ${describe(t, T.lv[t.lv])}, range ${T.lv[t.lv].range}.`, r: T.lv[t.lv].range * (t.rm || 1), boost: t.kind === 'command' ? T.lv[t.lv] : null, act: () => act('u', t.pad, 0) });
     else if (t.lv === 3) T.br.forEach((b, i) => items.push({ a: wing(i), pill: b.name, draw: [t.kind, 4, i], cost: b.up, info: `<b>${b.name}.</b> ${b.hint}. Then unlocks ${b.ab[0].name} and ${b.ab[1].name}.`, r: b.range * (t.rm || 1), boost: t.kind === 'command' ? b : null, act: () => act('u', t.pad, i) }));
@@ -77,7 +87,7 @@ function ring(force) {
     if (sells) items.push({ a: moves ? 132 : 90, pill: 'Sell', icon: 'sell', free: true, gain: refund(t), info: `<b>Sell</b> for ${refund(t)} gold.`, act: () => { act('s', t.pad); close(); } });
     const q = groundOf(g, t.pad); items.base = `<b>${t.lv === 4 ? s.name : T.name}</b>, level ${t.lv}: ${describe(t, s)}.${t.buff ? ` Command post: +${pc(t.buff)}.` : ''}${team && t.owner !== room.id ? ` Built by ${nameOf(t.owner)}. Only they can sell it.` : ''}${q.hint ? ` ${q.name}: ${q.hint.charAt(0).toLowerCase() + q.hint.slice(1)}.` : ''}`;
   }
-  spot = { x, y, mx: R + size / 2 + (big ? 22 : 15), up: R + size / 2 + 3, down: R + size / 2 + (big ? 34 : 28) };
+  spot = { x, y, at: up, mx: R + size / 2 + (big ? 22 : 15), up: R + size / 2 + 3, down: R + size / 2 + (big ? 34 : 28) };
   const hoop = document.createElement('i'); hoop.className = 'hoop'; Object.assign(hoop.style, { width: R * 2 + 'px', height: R * 2 + 'px' }); el.append(hoop);
   items.forEach((it, i) => {
     const b = document.createElement('button'), a = it.a * Math.PI / 180; b.style.left = Math.cos(a) * R + 'px'; b.style.top = Math.sin(a) * R + 'px';
@@ -92,7 +102,7 @@ function ring(force) {
   if (tipT < 1e6) $('tip').textContent = ''; show(-1); afford(); place(true);
 }
 function place(fresh) { // the ring follows its tower while the map moves, and stays on the stage
-  if (!spot) return; const [sx, sy] = toStage(spot.x, spot.y); if (sx < -30 || sy < -30 || sx > sw + 30 || sy > sh + 30) { if (!fresh) close(); return; }
+  if (!spot) return; const [sx, sy] = toStage(spot.x, spot.y, spot.at); if (sx < -30 || sy < -30 || sx > sw + 30 || sy > sh + 30) { if (!fresh) close(); return; }
   const pl = $('plate'), h = pl.offsetHeight + 8, need = spot.up + spot.down, low = sy > sh / 2, clip = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)); let a = spot.up, b = sh - spot.down, out = false;
   if (need + h <= sh) low ? a += h : b -= h; else if (innerHeight > innerWidth) { out = true; b += $('bot').offsetHeight - h; } // make room for the text; on a small upright phone the ring borrows the space of the wave panel
   $('app').classList.toggle('over', out);
@@ -120,7 +130,11 @@ function fitPic(cv, s, most = 9) { const c = cv.getContext('2d'), k = Math.min(c
 
 // ---------- board: a tap builds or aims, a drag moves the map, two fingers or the wheel zoom ----------
 addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, true);
-function padNear(p) { let b = null, bd = Math.max(Math.min(36, 44 / cam.k), 24 / cam.k); MAPS[g.map].pads.forEach((q, i) => { const d = Math.hypot(q[0] - p.x, q[1] - (towerAt(g, i) ? 16 : 0) - p.y); if (d < bd) { bd = d; b = i; } }); return b; }
+const BODY = { sniper: 50, command: 30 }; // how tall a tower is to the finger
+function padNear(e) { // the building place or tower under the pointer
+  const px = e.clientX - left0, py = e.clientY - top0; let b = null, bd = Math.max(Math.min(36 * cam.k, 44), 24);
+  MAPS[g.map].pads.forEach((q, i) => { const t = towerAt(g, i), [x, y] = toStage(q[0], q[1], t && !deep ? 16 : 0); let d = Math.hypot(x - px, (y - py) * (deep ? 1.15 : 1)); if (t && deep) { const [x2, y2] = toStage(q[0], q[1], BODY[t.kind] || 16), k = Math.max(0, Math.min(1, ((px - x) * (x2 - x) + (py - y) * (y2 - y)) / ((x2 - x) ** 2 + (y2 - y) ** 2 || 1))); d = Math.min(d, Math.hypot(x + (x2 - x) * k - px, y + (y2 - y) * k - py)); } if (d < bd) { bd = d; b = i; } }); return b;
+}
 const HELLO = 'Tap a marked place to build. Send the first wave when you are ready.', fingers = new Map(); let grip = null, moved = false;
 const drop = () => { if (ui.rally) { ui.rally = null; if (tipT > 1e6) tip(''); } };
 const middle = () => { const f = [...fingers.values()], a = f[0], b = f[1] || a; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
@@ -129,17 +143,17 @@ board.addEventListener('pointermove', e => {
   ui.mouse = at(e); if (fingers.has(e.pointerId)) {
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); const n = middle();
     if (!grip.far && Math.hypot(e.clientX - grip.x0, e.clientY - grip.y0) > (e.pointerType === 'mouse' ? 6 : 12) && !(near1() && fingers.size < 2)) { grip.far = moved = true; Object.assign(grip, n); board.classList.add('grab'); }
-    if (grip.far) { if (fingers.size > 1 && grip.d > 0) zoomTo(to.k * n.d / grip.d, n.x - left0, n.y - top0, true); pan(n.x - grip.x, n.y - grip.y); Object.assign(grip, n); }
+    if (grip.far) { if (fingers.size > 1 && grip.d > 0) zoomTo(to.k * n.d / grip.d, n.x - left0, n.y - top0, true); pan(grip.x - left0, grip.y - top0, n.x - left0, n.y - top0); Object.assign(grip, n); }
   }
-  ui.hover = e.pointerType === 'mouse' && !ui.spell && !ui.rally && !moved && watch == null ? padNear(ui.mouse) : null;
+  ui.hover = e.pointerType === 'mouse' && !ui.spell && !ui.rally && !moved && watch == null ? padNear(e) : null;
 });
 for (const k of ['pointerup', 'pointercancel']) board.addEventListener(k, e => { fingers.delete(e.pointerId); if (k === 'pointercancel') moved = true; if (fingers.size) Object.assign(grip, middle()); else { grip = null; board.classList.remove('grab'); } });
 board.addEventListener('pointerleave', () => { ui.hover = ui.mouse = null; });
 board.addEventListener('wheel', e => { e.preventDefault(); zoomTo(to.k * Math.exp(-e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .01 : .0016)), e.clientX - left0, e.clientY - top0); }, { passive: false });
 board.addEventListener('click', e => {
-  if (moved) { moved = false; return; } if (ended(g) || counting() || watch != null) return; const p = at(e); if (ui.spell) { tip(''); act('x', ui.spell, p.x, p.y); ui.spell = null; return; }
+  if (moved) { moved = false; return; } if (ended(g) || counting() || watch != null || Scene.busy) return; const p = at(e); if (ui.spell) { tip(''); act('x', ui.spell, p.x, p.y); ui.spell = null; return; }
   if (ui.rally) { const t = ui.rally; drop(); if (Math.hypot(p.x - t.x, p.y - t.y) > rallyReach(t) + 8) tip('The squad stays where it is.', 2); else if (!act('r', t.pad, p.x, p.y)) tip('No road there. The squad stays where it is.', 3); return; }
-  open(padNear(p));
+  open(padNear(e));
 });
 function open(i, keys) {
   const was = ui.sel ? ui.sel.pad : ui.pad; close(); if (i == null || (i === was && !keys)) return; const t = towerAt(g, i), why = t ? '' : padShut(g, i); if (why) return tip(why, 4); if (t) ui.sel = t; else ui.pad = i; ring(true); if (keys && items[0]) (items.find(o => !o.b.disabled) || items[0]).b.focus();
@@ -151,6 +165,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
   if (!$('foeS').hidden) { if (k === 'Escape') shutFoes(); else if (k === 'PageDown' || k === 'PageUp') foeTurn(k === 'PageDown' ? 1 : -1); return; } if (!$('end').hidden) return;
   if (!$('setup').hidden) { if (k === 'Escape') { if (!$('menu').hidden) menu(null); else if (!$('setX').hidden) $('setX').click(); } else if (k === 'PageDown' || k === 'PageUp') turn(k === 'PageDown' ? 1 : -1); return; }
+  if (!$('menu').hidden) { if (k === 'Escape') menu(null); return; }
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (+k >= 1 && +k <= items.length) choose(+k - 1); else if (k === 'Escape') { if (watch) setWatch(null); close(); drop(); ui.spell = null; board.focus({ preventScroll: true }); } else if (k === 'p') $('bPause').click(); else if (k === 'n') send(); else if (k === 'q') aim('rain'); else if (k === 'w') aim('help');
   else if (k === '+' || k === '=') zoomTo(to.k * 1.35); else if (k === '-') zoomTo(to.k / 1.35); else if (k === '0') camHome(); else if (watch || ended(g)) return;
@@ -236,16 +251,19 @@ function brief() {
   $('mapBest').innerHTML = `<div><dt>Best wave</dt><dd>${b.wave ? goal ? `${Math.min(b.wave, goal)} of ${goal}` : b.wave : 'None yet'}</dd></div>` + (M2.campaign ? `<div><dt>Medals</dt><dd aria-label="${b.medals || 0} of 3">${disc(b.medals || 0)}</dd></div>` : b.time != null ? `<div><dt>Best time</dt><dd>${mmss(b.time)}</dd></div>` : '');
   $('fMode').lastChild.textContent = M2.name; $('fDiff').lastChild.textContent = DIFFS[pick.diff].name; $('fMode').title = M2.hint; const cv = $('mapPic'); if (cv.offsetParent && cv.dataset.at !== String(i)) { cv.dataset.at = i; mini(cv, i, 240); clearTimeout(picT); picT = setTimeout(() => { if (cv.dataset.at === String(i)) mini(cv, i, 400); }, 120); }
 }
-function menu(k) { // the list behind Mode and Difficulty
-  const el = $('menu'), by = k ? $(k === 'mode' ? 'fMode' : 'fDiff') : null; for (const id of ['fMode', 'fDiff']) $(id).setAttribute('aria-expanded', $(id) === by); if (!k) { if (!el.hidden && el.contains(document.activeElement)) $(el.dataset.k === 'mode' ? 'fMode' : 'fDiff').focus(); el.hidden = true; return; }
-  el.dataset.k = k; el.innerHTML = Object.entries(k === 'mode' ? MODES : DIFFS).map(([v, o]) => `<button data-${k}="${v}" aria-pressed="${pick[k] === v}"><b>${o.name}</b><span>${k === 'mode' ? o.hint : o.hp === 1 ? 'Hard enough' : `Enemies have ${pc(o.hp - 1)} more health`}</span></button>`).join('');
-  el.hidden = false; const r = by.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px'; el.style.top = Math.max(8, r.top - h - 6 > 8 ? r.top - h - 6 : Math.min(innerHeight - h - 8, r.bottom + 6)) + 'px'; (el.querySelector('[aria-pressed=true]') || el.firstChild).focus();
+const MENUS = { mode: ['fMode'], diff: ['fDiff'], gfx: ['bGfx', 'bGfx2'] };
+function menu(k, by) { // the list behind Mode, Difficulty and Graphics
+  const el = $('menu'), all = Object.values(MENUS).flat(); by = by || (k ? $(MENUS[k][0]) : null); for (const id of all) $(id).setAttribute('aria-expanded', $(id) === by); if (!k) { if (!el.hidden && el.contains(document.activeElement)) (MENUS[el.dataset.k] || []).map($).find(b => b.offsetParent && !b.closest('[inert]'))?.focus(); el.hidden = true; return; }
+  const list = k === 'gfx' ? Object.entries(Scene.LEVELS).map(([v, [name, hint]]) => [v, name, v === 'auto' && !Scene.flat && Scene.pick === 'auto' ? `${hint}. Now ${Scene.LEVELS[Scene.level[0]][0].toLowerCase()}` : hint]) : Object.entries(k === 'mode' ? MODES : DIFFS).map(([v, o]) => [v, o.name, k === 'mode' ? o.hint : o.hp === 1 ? 'Hard enough' : `Enemies have ${pc(o.hp - 1)} more health`]), now = k === 'gfx' ? Scene.pick : pick[k];
+  el.dataset.k = k; el.innerHTML = list.map(([v, name, hint]) => `<button data-${k}="${v}" aria-pressed="${now === v}"><b>${name}</b><span>${hint}</span></button>`).join('');
+  el.hidden = false; const r = by.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight; el.style.left = Math.max(8, Math.min(innerWidth - w - 8, k === 'gfx' ? r.right - w : r.left)) + 'px'; el.style.top = Math.max(8, r.top - h - 6 > 8 ? r.top - h - 6 : Math.min(innerHeight - h - 8, r.bottom + 6)) + 'px'; (el.querySelector('[aria-pressed=true]') || el.firstChild).focus();
 }
+for (const id of MENUS.gfx) $(id).onclick = () => $('menu').hidden || $('menu').dataset.k !== 'gfx' ? menu('gfx', $(id)) : menu(null);
 $('fMode').onclick = () => menu($('menu').hidden || $('menu').dataset.k !== 'mode' ? 'mode' : null); $('fDiff').onclick = () => menu($('menu').hidden || $('menu').dataset.k !== 'diff' ? 'diff' : null);
 $('menu').onkeydown = e => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const a = [...$('menu').children]; a[(a.indexOf(document.activeElement) + d + a.length) % a.length].focus(); } };
-addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,.field')) menu(null); });
+addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,.field,.gfx')) menu(null); });
 const shutAll = () => { $('setup').hidden = $('end').hidden = true; menu(null); board.focus({ preventScroll: true }); };
-function setup() { close(); drop(); $('end').hidden = true; if ($('setup').hidden) chap = null; $('setup').hidden = false; sheet(); }
+function setup() { setTimeout(() => Scene.warm(), 700); close(); drop(); $('end').hidden = true; if ($('setup').hidden) chap = null; $('setup').hidden = false; sheet(); }
 function sheet() { // the campaign screen, from the current state
   if ($('setup').hidden) return; $('setup').classList.toggle('room', !!room); $('lobby').hidden = !room; $('setFriends').hidden = !!room; $('oTeam').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!pick.co === (b.dataset.co === '1'))); brief(); if (room) lobby(); else {
     $('battle').hidden = $('choose').hidden = false; $('roomNew').hidden = $('roomLeave').hidden = $('setT').hidden = true; $('setX').textContent = 'Back to battle'; $('setX').hidden = ended(g) || !g.wave; $('setGo').textContent = 'Begin battle'; $('setGo').disabled = !isOpen(pick.map); $('setGo').removeAttribute('aria-pressed'); }
@@ -253,7 +271,7 @@ function sheet() { // the campaign screen, from the current state
 }
 new ResizeObserver(() => { if (!$('setup').hidden) { menu(null); chart(); brief(); } }).observe($('chart'));
 const samePick = q => pick.map === q.map && pick.mode === q.mode && pick.diff === q.diff && !!pick.co === !!q.co;
-$('setup').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.map) { if (!canPick()) return; pick.map = +d.map; } else if (d.mode) pick.mode = d.mode; else if (d.diff) pick.diff = d.diff; else if (d.co) pick.co = d.co === '1'; else return; menu(null); if (room) room.choose(pick); keep(); $('setP').hidden = true; sheet(); });
+for (const id of ['setup', 'menu']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.gfx) { Scene.choose(d.gfx); return menu(null); } if (d.map) { if (!canPick()) return; pick.map = +d.map; } else if (d.mode) pick.mode = d.mode; else if (d.diff) pick.diff = d.diff; else if (d.co) pick.co = d.co === '1'; else return; menu(null); if (room) room.choose(pick); keep(); $('setP').hidden = true; sheet(); });
 $('setX').onclick = () => { shutAll(); }; $('bNew').onclick = () => setup(); $('setGo').onclick = () => room ? roomGo() : begin();
 function begin() {
   const same = samePick(g) && ended(g); keep(); g = newGame(pick.map, pick.mode, pick.diff);
@@ -443,12 +461,15 @@ function hud() {
   const q = (watch || { g }).g, bs = q.foes.filter(f => FOES[f.type].boss && f.hp > 0), big = bs[0]; $('boss').hidden = !big; if (big) { const n = FOES[big.type].name + (bs.length > 1 ? ` and ${bs.length - 1} more` : ''), e = $('boss'); if (e.firstChild.textContent !== n) e.firstChild.textContent = n; e.querySelector('u').style.width = Math.max(0, big.hp / big.max) * 100 + '%'; }
   $('sRain').title = 'Artillery (Q)'; $('sHelp').title = 'Reinforcements (W)'; look1(); board.classList.toggle('aim', !!(ui.spell || ui.rally));
 }
-let view = null, landKey = '', landR = 1, landT = 0;
-function fit() { const e = $('stage'), b = e.getBoundingClientRect(), whole = near1(); left0 = b.left; top0 = b.top; if (e.clientWidth < 2 || (sw === e.clientWidth && sh === e.clientHeight)) return; sw = e.clientWidth; sh = e.clientHeight; if (whole) to.k = 0; hold(to); Object.assign(cam, to); ring(true); }
+let view = null, landKey = '', landR = 1, landT = 0, winH = 0;
+function fit(force) { const e = $('stage'), b = e.getBoundingClientRect(), whole = near1(); left0 = b.left; top0 = b.top; if (e.clientWidth < 2 || (force !== true && sw === e.clientWidth && sh === e.clientHeight && winH === innerHeight)) return; sw = e.clientWidth; sh = e.clientHeight; winH = innerHeight; aimLens(); if (whole) to.k = 0; hold(to); Object.assign(cam, to); ring(true); }
+function turnTo(on) { // from the flat map to 3D or back, keeping the same part of the battle in view
+  if (deep === on) return; const whole = near1(), k = to.k / fitK(); deep = on; aimLens(); to.k = whole ? 0 : fitK() * k; hold(to); Object.assign(cam, to); landKey = ''; if (camMap >= 0) ring(true);
+}
 // The board covers the whole window and is drawn every frame. The ground under it is painted once and then only moved about,
 // and painted again in more detail when the camera has come closer and settled.
-function look() {
-  const w = innerWidth, h = innerHeight, q = q0 = Math.min(2, devicePixelRatio || 1, 2400 / w, 2400 / h), map = onMap(); fit(); if (map !== camMap) camHome(true);
+function look(wait) {
+  const map0 = onMap(); fit(); if (map0 !== camMap) camHome(true); if (deep || wait) return; const w = innerWidth, h = innerHeight, q = q0 = Math.min(2, devicePixelRatio || 1, 2400 / w, 2400 / h), map = map0;
   const ox = left0 + sw / 2 - cam.x * cam.k, oy = top0 + sh / 2 - cam.y * cam.k; view = { w: Math.round(w * q), h: Math.round(h * q), ox: ox * q, oy: oy * q, k: cam.k * q }; if (board.width !== view.w || board.height !== view.h) { board.width = view.w; board.height = view.h; }
   const fk = fitK(), z = size(), fx = left0 + sw / 2 - z.w / 2 * fk, fy = top0 + sh / 2 - z.h / 2 * fk, key = [map, w, h, fx, fy, fk, q].join(), most = Math.max(1, Math.min(Math.sqrt(9e6 / (view.w * view.h)), 4096 / Math.max(view.w, view.h))), want = Math.min(most, Math.ceil(cam.k / fk * 2 - .1) / 2), t = performance.now();
   if (Math.abs(cam.k - to.k) > 1e-3 || fingers.size) landT = t; if (key !== landKey || (want > landR + .01 && t - landT > 250)) { if (key !== landKey || want > landR) landR = want; landKey = key; paintLand(land, map, { w: Math.round(view.w * landR), h: Math.round(view.h * landR), ox: fx * q * landR, oy: fy * q * landR, k: fk * q * landR }); }
@@ -460,20 +481,24 @@ function advance(dt) { // move our own game on by dt seconds
   if (g.ev.includes('wave')) worth0 = worth(); for (const k of new Set(g.ev)) beep(k); if (g.log.length) { tip(newsOf(g.log.pop()), 2); g.log.length = 0; } const end = g.ev.includes('over') || g.ev.includes('won'); g.ev.length = 0; if (end) finish();
 }
 // In a room the race never stops: menus do not pause it, and a tab in the background catches up.
+const warmAt = [-1, 0]; // in a lobby the chosen map is loaded before the countdown
 function pass(now) {
   const real = Math.max(0, (now - prev) / 1000), dt = Math.min(.1, real), busy = !$('setup').hidden || !$('end').hidden; prev = Math.max(prev, now);
-  if (room) { if (myRace && !counting()) { if (team) advanceTeam(Math.min(60, real)); else advance(Math.min(60, real)); } if (now - saveT > 2000) { saveT = now; remember(); } }
-  else if (!paused && !(busy && !g.wave) && $('foeS').hidden && !(busy && !ended(g))) advance(dt);
+  if (room) { if (room.pick && MAPS[room.pick.map] && !$('setup').hidden && room.status === 'in') { if (warmAt[0] !== room.pick.map) { warmAt[0] = room.pick.map; warmAt[1] = now; } else if (now - warmAt[1] > 900 && (!myRace || room.pick.map === g.map)) Scene.warm(room.pick.map); } if (myRace && !counting()) { if (team) advanceTeam(Math.min(60, real)); else advance(Math.min(60, real)); } if (now - saveT > 2000) { saveT = now; remember(); } }
+  else if (!paused && !Scene.busy && !(busy && !g.wave) && $('foeS').hidden && !(busy && !ended(g))) advance(dt);
   return dt;
 }
 setInterval(() => { if (room && document.hidden) pass(performance.now()); }, 500);
+const eye = {}, box = [0, 0, 0, 0], NOUI = { pad: null, sel: null, hover: null, spell: null, mouse: null, r: 0, rally: null }; let drawn = 0, endT = 0;
 function frame(now) {
   const dt = pass(now), left = room && myRace ? Math.ceil(room.countdown / 1000) : 0; $('count').hidden = !left; if (left) set('count', left);
   if (ui.sel && !g.towers.includes(ui.sel)) close(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').textContent = '';
   if (ui.rally && !g.towers.includes(ui.rally)) drop(); const up = !$('setup').hidden, guide = !$('foeS').hidden; $('app').inert = board.inert = up || guide || !$('end').hidden; $('setup').inert = $('end').inert = guide;
   glide(dt); if (!up) {
-  look();
-  const q = watch == null ? g : watch.g; if (watch && watch.friend) Net.moveView(q); SEE = cam.k; drawGame(ctx, view.w, q, watch == null ? { ...ui, view } : { view }, still ? 0 : now / 1000);
+  const how = Scene.look(onMap()), real = now - drawn > 0 ? (now - drawn) / 1000 : 0; drawn = now; if (how !== 'wait') turnTo(how === 'deep'); look(how === 'wait'); const q = watch == null ? g : watch.g; if (watch && watch.friend) Net.moveView(q);
+  if (how === 'deep') { const go = room || !(paused || guide || (!$('end').hidden && (endT += dt) > 5)); if ($('end').hidden) endT = 0; Object.assign(eye, { x: cam.x, y: cam.y, d: lens.f / cam.k, p: lens.p, cx: left0 + sw / 2, cy: top0 + sh / 2, sh }); Scene.over.box = box; box[0] = left0; box[1] = top0; box[2] = left0 + sw; box[3] = top0 + sh; Scene.draw(ctx, q, watch == null ? ui : NOUI, watch || team || g, eye, go ? Math.min(.1, real) : 0, real); }
+  else if (how === 'flat') { SEE = cam.k; drawGame(ctx, view.w, q, watch == null ? { ...ui, view } : { view }, still ? 0 : now / 1000); } else ctx.clearRect(0, 0, board.width, board.height);
+  if (tipT <= 0 || !$('tip').textContent) { const w = Scene.word(); if (w) tip(w, 7); }
   ring(); afford(); hud(); intel(); } if ((raceT -= dt) <= 0) { raceT = .3; race(); } requestAnimationFrame(frame);
 }
 
