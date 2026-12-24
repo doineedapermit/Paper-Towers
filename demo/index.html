@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Бумажные башни: a new look</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#131c25">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2316212c'/%3E%3Cpath d='M9 27V11h3V8h2v3h4V8h2v3h3v16z' fill='%23d3b06a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Forum&display=swap">
+<link rel="stylesheet" href="demo.css">
+</head><body>
+<div id="field">
+  <canvas id="stage" aria-label="A battle at Twin Bridges in the proposed new look"></canvas>
+  <div id="old" hidden><canvas id="oldland"></canvas><canvas id="oldgame"></canvas></div>
+  <canvas id="over" tabindex="0" aria-label="Battlefield. In Play, choose a building place or a tower."></canvas>
+  <div id="wipe" hidden role="slider" tabindex="0" aria-label="Move between today's look and the new look" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i></i><b class="l">Today</b><b class="r">New</b></div>
+</div>
+<header id="top"><div class="stat"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5.500-3.500 9-8 11-4.500-2-8-5.500-8-11V5z" fill="#a83a30" stroke="#ecd49b"/><path d="M10.700 7.500h2.600v3h3v2.600h-3v3h-2.600v-3h-3v-2.600h3z" fill="#ece3cc"/></svg><b id="lives">10 / 10</b><span class="hp"><u id="hp"></u></span></div><div class="stat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#c79f4e" stroke="#ecd49b"/><circle cx="12" cy="12" r="5.500" fill="none" stroke="#6b4c17"/></svg><b id="gold">0</b></div><h1>Twin Bridges</h1><div class="stat" id="right"><b id="wave"></b></div></header>
+<div id="ring" hidden></div>
+<div id="note" role="status"></div>
+<nav id="bar" aria-label="Demo controls">
+  <div class="set" role="group" aria-label="Mode"><button data-mode="watch" aria-pressed="true">Watch</button><button data-mode="play" aria-pressed="false">Play</button><button id="call" class="go" hidden>Call the wave</button></div>
+  <div class="set" role="group" aria-label="Time of day"><button data-sky="day" aria-pressed="true">Clear day</button><button data-sky="dusk" aria-pressed="false">Dusk</button><button data-sky="rain" aria-pressed="false">Rain</button></div>
+  <div class="set" role="group" aria-label="Camera"><button id="close" aria-pressed="false">Follow the fight</button><button id="slow" aria-pressed="false">Slow motion</button><button id="pause" aria-pressed="false">Pause</button></div>
+  <div class="set"><button id="cmp" class="key" aria-pressed="false">Compare with today</button><button id="hit">Hit headquarters</button></div>
+  <div class="set last"><label for="q">Quality</label><select id="q"><option value="auto">Automatic</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><span id="fps"></span></div>
+</nav>
+<div id="load"><div><p class="eye">Бумажные башни</p><h2>A new look for the battlefield</h2><div class="track"><u id="prog"></u></div><p id="stepname">Opening the maps</p></div></div>
+<script src="lib/three.js"></script>
+<script src="game/maps.js"></script><script src="game/sim.js"></script><script src="game/draw.js"></script>
+<script src="art/kit.js"></script><script src="art/shade.js"></script><script src="art/land.js"></script><script src="art/men.js"></script><script src="art/machines.js"></script><script src="art/towers.js"></script><script src="art/fx.js"></script><script src="art/view.js"></script>
+<script src="demo.js"></script>
+</body></html>
