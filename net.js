@@ -44,7 +44,7 @@ function feedView(v, s) {
   const pool = v.foes.slice();
   v.foes = s.foes.map(([type, x, y, k]) => {
     let b = -1, bd = 170; pool.forEach((f, i) => { if (f.type === type) { const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; b = i; } } });
-    const f = b < 0 ? { id: vid++, type, x, y, a: 0, d: 1, p: 0, off: 0, road: m.paths[0], armor: 0, slow: 0, slowT: 0, stun: 0, burn: 0, burnT: 0, vuln: 0, vulnT: 0, held: null, flash: 0, under: false } : pool.splice(b, 1)[0];
+    const f = b < 0 ? { id: vid++, type, x, y, a: 0, d: 999, p: 0, off: 0, road: m.paths[0], armor: 0, slow: 0, slowT: 0, stun: 0, burn: 0, burnT: 0, vuln: 0, vulnT: 0, held: null, flash: 0, under: false } : pool.splice(b, 1)[0];
     f.sx = f.x; f.sy = f.y; f.tx = x; f.ty = y; if (Math.hypot(x - f.x, y - f.y) > 1) f.a = Math.atan2(y - f.y, x - f.x); f.hp = k; f.max = 1; return f;
   });
 }
