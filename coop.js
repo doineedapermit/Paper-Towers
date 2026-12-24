@@ -92,6 +92,7 @@ class Team {
       for (const id of this.T.on) if (id !== this.me && this.gone(id)) this.rule(id, ['q']); if (!this.T.on.includes(this.me)) this.rule(this.me, ['j']);
       this.acc += dt; while (this.acc >= TICK) { advance(this.T); this.took(); this.acc -= TICK; } if (this.now() >= this.flushAt) this.flush();
     } else if (!this.lost) {
+      if (!this.T.on.includes(this.me)) this.want(); // we were silent for a while, busy loading or asleep, and the others went on without us: join again
       const behind = this.limit - this.T.tick; this.acc += dt * (behind < 8 ? .85 : behind > 45 ? 1.6 : behind > 28 ? 1.12 : 1); let go = Math.floor(this.acc / TICK); this.acc -= go * TICK; if (behind > 180) go = Math.min(behind - 20, 1800);
       this.settle(); while (go-- > 0 && !this.lost && this.T.tick < this.limit) { advance(this.T); this.took(); this.settle(); }
     }
