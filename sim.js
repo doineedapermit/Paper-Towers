@@ -114,42 +114,42 @@ const FOES = {
   runner:   { name: 'Stormtrooper', hp: 32, sp: 86, gold: 6, atk: 6, armor: 0, r: 10, note: 'Fast and fragile.' },
   plate:    { name: 'Armored trooper', hp: 100, sp: 38, gold: 11, atk: 13, armor: .5, r: 13, cost: 2, note: 'Steel plate stops half of every bullet.' },
   cavalry:  { name: 'Cavalry', hp: 85, sp: 78, gold: 11, atk: 0, armor: 0, r: 16, leap: true, cost: 2, note: 'Jumps straight past your soldiers.' },
-  plane:    { name: 'Biplane', hp: 58, sp: 82, gold: 10, atk: 0, armor: 0, r: 17, fly: true, note: 'Flies over everything. Only some towers can hit it.' },
+  plane:    { name: 'Biplane', hp: 58, sp: 82, gold: 10, atk: 0, armor: 0, r: 17, fly: true, note: 'Flies over everything, and only some towers can hit it.' },
   medic:    { name: 'Medic', hp: 90, sp: 44, gold: 13, atk: 4, armor: 0, r: 11, heal: 9, note: 'Heals the soldiers around it.' },
   biker:    { name: 'Dispatch rider', hp: 62, sp: 125, gold: 10, atk: 5, armor: 0, r: 14, note: 'The fastest thing on the road.' },
   truck:    { name: 'Troop truck', hp: 210, sp: 46, gold: 12, atk: 16, armor: .25, r: 19, wheels: true, cargo: 4, cost: 3, note: 'Four infantry jump out when it breaks.' },
   grenadier:{ name: 'Grenadier', hp: 120, sp: 42, gold: 13, atk: 9, armor: .15, r: 12, lob: true, cost: 2, note: 'Throws grenades at your soldiers from range.' },
-  car:      { name: 'Armored car', hp: 180, sp: 64, gold: 17, atk: 24, armor: .5, r: 17, wheels: true, cost: 3, note: 'Quick and armored. Use splash or fire.' },
-  officer:  { name: 'Officer', hp: 150, sp: 46, gold: 18, atk: 10, armor: 0, r: 12, rally: .35, cost: 3, note: 'Everyone near them moves faster. Shoot first.' },
+  car:      { name: 'Armored car', hp: 180, sp: 64, gold: 17, atk: 24, armor: .5, r: 17, wheels: true, cost: 3, note: 'Quick, and its armor stops bullets, so use field guns.' },
+  officer:  { name: 'Officer', hp: 150, sp: 46, gold: 18, atk: 10, armor: 0, r: 12, rally: .35, cost: 3, note: 'Everyone near them moves faster.' },
   sapper:   { name: 'Sapper', hp: 130, sp: 50, gold: 15, atk: 12, armor: .1, r: 12, dig: true, cost: 2, note: 'Tunnels under the middle of the road.' },
   tank:     { name: 'Tank', hp: 560, sp: 27, gold: 34, atk: 40, armor: .6, r: 23, wheels: true, cost: 4, note: 'Slow and heavily armored.' },
   bomber:   { name: 'Bomber', hp: 260, sp: 50, gold: 26, atk: 0, armor: .1, r: 24, fly: true, bomb: 5, cost: 3, note: 'Bombs knock towers out for 3 seconds.' },
-  dog:      { name: 'War dog', hp: 24, sp: 112, gold: 5, atk: 5, armor: 0, r: 10, trick: 'bite', note: 'Comes in packs. Each one takes down the first soldier it meets.' },
-  wagon:    { name: 'Supply wagon', hp: 230, sp: 40, gold: 10, atk: 6, armor: 0, r: 19, prize: 60, note: 'Loaded with gold. The sooner it breaks, the more of it you get.' },
-  shield:   { name: 'Shield bearer', hp: 170, sp: 48, gold: 14, atk: 10, armor: .55, r: 13, trick: 'shield', cost: 2, note: 'Bullets barely reach the soldiers behind him. Shells and fire do.' },
+  dog:      { name: 'War dog', hp: 24, sp: 112, gold: 5, atk: 5, armor: 0, r: 10, trick: 'bite', note: 'Comes in packs, and each one takes down the first soldier it meets.' },
+  wagon:    { name: 'Supply wagon', hp: 230, sp: 40, gold: 10, atk: 6, armor: 0, r: 19, prize: 60, note: 'Loaded with gold, and the sooner it breaks the more of it you get.' },
+  shield:   { name: 'Shield bearer', hp: 170, sp: 48, gold: 14, atk: 10, armor: .55, r: 13, trick: 'shield', cost: 2, note: 'Bullets barely reach the soldiers behind him, but shells and fire do.' },
   sidecar:  { name: 'Sidecar', hp: 140, sp: 58, gold: 13, atk: 8, armor: 0, r: 17, trick: 'rev', cost: 2, note: 'Keeps getting faster until something slows or blocks it.' },
-  decoy:    { name: 'Canvas tank', hp: 250, sp: 34, gold: 8, atk: 4, armor: 0, r: 21, wheels: true, lure: true, note: 'A fake. Every tower that can see it shoots it first.' },
+  decoy:    { name: 'Canvas tank', hp: 250, sp: 34, gold: 8, atk: 4, armor: 0, r: 21, wheels: true, lure: true, note: 'A fake that every tower in range shoots first.' },
   saboteur: { name: 'Saboteur', hp: 115, sp: 62, gold: 14, atk: 10, armor: 0, r: 11, trick: 'cut', cost: 2, note: 'Walks through wire unharmed and shuts wire crews down for 8 seconds.' },
-  marksman: { name: 'Enemy sniper', hp: 75, sp: 40, gold: 16, atk: 6, armor: 0, r: 11, trick: 'snipe', cost: 2, note: 'Pins down one tower in range. It fires again once the sniper falls.' },
-  flamer:   { name: 'Flame trooper', hp: 170, sp: 44, gold: 15, atk: 10, armor: .1, r: 12, trick: 'flame', cost: 2, note: 'Burns your soldiers from a distance. His tank explodes among his own men.' },
-  smoker:   { name: 'Smoke layer', hp: 150, sp: 48, gold: 15, atk: 6, armor: 0, r: 12, trick: 'smoke', cost: 2, note: 'Hides everyone around him from distant towers. Close ones still see.' },
-  balloon:  { name: 'Spotter balloon', hp: 230, sp: 46, gold: 18, atk: 0, armor: 0, r: 20, fly: true, tether: true, trick: 'spot', cost: 2, note: 'Everyone on the road below takes a third less damage. Only some towers can hit it.' },
+  marksman: { name: 'Enemy sniper', hp: 75, sp: 40, gold: 16, atk: 6, armor: 0, r: 11, trick: 'snipe', cost: 2, note: 'Pins down one tower until you kill him.' },
+  flamer:   { name: 'Flame trooper', hp: 170, sp: 44, gold: 15, atk: 10, armor: .1, r: 12, trick: 'flame', cost: 2, note: 'Burns your soldiers from a distance, and explodes among his own when he dies.' },
+  smoker:   { name: 'Smoke layer', hp: 150, sp: 48, gold: 15, atk: 6, armor: 0, r: 12, trick: 'smoke', cost: 2, note: 'Hides everyone around him from all but the closest towers.' },
+  balloon:  { name: 'Spotter balloon', hp: 230, sp: 46, gold: 18, atk: 0, armor: 0, r: 20, fly: true, tether: true, trick: 'spot', cost: 2, note: 'Everyone on the road below it takes a third less damage.' },
   drummer:  { name: 'Drummer', hp: 140, sp: 46, gold: 15, atk: 5, armor: 0, r: 11, trick: 'drum', cost: 2, note: 'Soldiers marching with him cannot be slowed or stunned.' },
-  drop:     { name: 'Transport plane', hp: 330, sp: 58, gold: 20, atk: 0, armor: .1, r: 24, fly: true, trick: 'drop', cost: 2, note: 'Drops five paratroopers halfway, unless you shoot it down first.' },
+  drop:     { name: 'Transport plane', hp: 330, sp: 58, gold: 20, atk: 0, armor: .1, r: 24, fly: true, trick: 'drop', cost: 2, note: 'Drops five paratroopers halfway unless you shoot it down first.' },
   para:     { name: 'Paratrooper', hp: 60, sp: 58, gold: 5, atk: 8, armor: 0, r: 11, note: 'Lands in the middle of your defenses.' },
-  gasser:   { name: 'Gas carrier', hp: 190, sp: 40, gold: 16, atk: 8, armor: .1, r: 13, choke: 4, cost: 2, note: 'His gas shuts down towers near the spot where he falls. Kill him from far away.' },
+  gasser:   { name: 'Gas carrier', hp: 190, sp: 40, gold: 16, atk: 8, armor: .1, r: 13, choke: 4, cost: 2, note: 'His gas shuts down towers near the spot where he falls, so kill him from far away.' },
   engineer: { name: 'Field engineer', hp: 130, sp: 50, gold: 16, atk: 7, armor: 0, r: 12, trick: 'fix', cost: 2, note: 'Repairs the vehicles around him and patches their armor.' },
-  whippet:  { name: 'Light tank', hp: 330, sp: 54, gold: 24, atk: 0, armor: .5, r: 20, wheels: true, leap: true, trick: 'crush', cost: 3, note: 'Drives straight over your soldiers. Do not try to block it.' },
-  mortar:   { name: 'Mortar team', hp: 160, sp: 40, gold: 18, atk: 6, armor: 0, r: 13, trick: 'siege', siege: { range: 175, shells: 3, gap: 1.9, stun: 2.4, r: 10, every: 230 }, cost: 2, note: 'Stops to shell your towers out of action, then moves on. It is easy to hit while it stands.' },
-  ace:      { name: 'Ace pilot', hp: 150, sp: 98, gold: 24, atk: 0, armor: 0, r: 17, fly: true, dodge: .6, cost: 3, note: 'Dodges most flak bursts. Machine guns and snipers still hit him.' },
-  assault:  { name: 'Assault gun', hp: 420, sp: 32, gold: 32, atk: 36, armor: .7, r: 22, wheels: true, front: true, cost: 4, note: 'Almost nothing gets through the front, but the back is bare. Hit it once it has passed.' },
+  whippet:  { name: 'Light tank', hp: 290, sp: 54, gold: 24, atk: 0, armor: .5, r: 20, wheels: true, leap: true, trick: 'crush', cost: 3, note: 'Drives straight over soldiers who try to block it.' },
+  mortar:   { name: 'Mortar team', hp: 160, sp: 40, gold: 18, atk: 6, armor: 0, r: 13, trick: 'siege', siege: { range: 175, shells: 3, gap: 1.9, stun: 2.4, r: 10, every: 230 }, cost: 2, note: 'Stops to shell your towers out of action, and is easy to hit while it stands.' },
+  ace:      { name: 'Ace pilot', hp: 150, sp: 98, gold: 24, atk: 0, armor: 0, r: 17, fly: true, dodge: .6, cost: 3, note: 'Dodges most flak bursts, but not machine guns or snipers.' },
+  assault:  { name: 'Assault gun', hp: 420, sp: 32, gold: 32, atk: 36, armor: .7, r: 22, wheels: true, front: true, cost: 4, note: 'Almost nothing gets through the front, but shots from behind do full damage.' },
   landship: { name: 'Landship', hp: 2000, sp: 22, gold: 180, atk: 0, armor: .45, r: 34, wheels: true, bomb: 6, cost: 6, boss: true, note: 'Boss. Its guns knock out towers.' },
   airship:  { name: 'Airship', hp: 1650, sp: 26, gold: 220, atk: 0, armor: 0, r: 38, fly: true, bomb: 5, cost: 6, boss: true, note: 'Boss. Bring flak.' },
   train:    { name: 'Armored train', hp: 2600, sp: 34, gold: 260, atk: 0, armor: .55, r: 36, wheels: true, bomb: 5, cost: 6, boss: true, note: 'Boss. Faster than it looks.' },
-  marshal:  { name: 'Field marshal', hp: 1500, sp: 25, gold: 240, atk: 0, armor: .1, r: 26, trick: 'march', cost: 7, boss: true, note: 'Boss. Soldiers beside him take the hits meant for him. Clear them away first.' },
-  behemoth: { name: 'Behemoth', hp: 2300, sp: 18, gold: 200, atk: 0, armor: .6, r: 38, wheels: true, bomb: 7, cargo: 2, load: 'tank', cost: 8, boss: true, note: 'Boss. Breaks open into two tanks, so keep something in reserve.' },
+  marshal:  { name: 'Field marshal', hp: 1500, sp: 25, gold: 240, atk: 0, armor: .1, r: 26, trick: 'march', cost: 7, boss: true, note: 'Boss. Soldiers beside him take the hits meant for him, so clear them away first.' },
+  behemoth: { name: 'Behemoth', hp: 2300, sp: 18, gold: 200, atk: 0, armor: .6, r: 38, wheels: true, bomb: 7, cargo: 2, load: 'tank', cost: 8, boss: true, note: 'Boss. Breaks open into two tanks.' },
   carrier:  { name: 'Sky carrier', hp: 1700, sp: 23, gold: 240, atk: 0, armor: .1, r: 40, fly: true, trick: 'launch', cost: 7, boss: true, note: 'Boss. Keeps launching biplanes until it is shot down.' },
-  bertha:   { name: 'Siege gun', hp: 2300, sp: 27, gold: 240, atk: 0, armor: .5, r: 36, wheels: true, trick: 'siege', siege: { range: 270, shells: 3, gap: 2, stun: 3.5, r: 72, every: 190 }, cost: 7, boss: true, note: 'Boss. Each shell silences every tower near where it lands. It takes far more damage while it stands to fire.' },
+  bertha:   { name: 'Siege gun', hp: 2300, sp: 27, gold: 240, atk: 0, armor: .5, r: 36, wheels: true, trick: 'siege', siege: { range: 270, shells: 3, gap: 2, stun: 3.5, r: 72, every: 190 }, cost: 7, boss: true, note: 'Boss. Its shells silence whole groups of towers, but it is wide open while it stands to fire.' },
 };
 const BOSS = ['landship', 'airship', 'train', 'marshal', 'carrier', 'behemoth', 'bertha'];
 function rngOf(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -165,7 +165,8 @@ function makeWave(n, stars = 1, salt = 0) { // harder maps bring the nastier ene
     group('infantry', Math.round((4 + r() * 2) * m), .75);
     const pool = UNITS.map((u, i) => [u[0], u[1], u[2], Math.max(2 + Math.floor(i * .42), u[3] - early), u[4]]).filter(u => n >= u[3]), fresh = pool.filter(u => u[3] === n), rest = pool.filter(u => u[3] < n);
     for (const u of fresh) group(u[0], Math.max(1, Math.round(u[1] * m * .8)), u[2], u[4]);
-    for (let i = fresh.length; i < Math.min(5, 1 + Math.floor(n / 3.5)) && rest.length; i++) { const u = rest.splice(Math.floor(r() * rest.length), 1)[0]; group(u[0], Math.max(1, Math.round(u[1] * m * (.7 + r() * .6))), u[2], u[4]); }
+    const kinds = n < 24 ? Math.min(5, 1 + Math.floor(n / 3.5)) : n < 36 ? 6 : 7; // late waves mix more types, in smaller groups
+    for (let i = fresh.length; i < kinds && rest.length; i++) { const u = rest.splice(Math.floor(r() * rest.length), 1)[0]; group(u[0], Math.max(1, Math.round(u[1] * m * (.7 + r() * .6) * Math.min(1, 5 / kinds))), u[2], u[4]); }
   }
   if (n % 10 === 0) for (let i = 0; i < Math.ceil(n / 30); i++) { const type = BOSS[(n / 10 - 1 + i + salt) % BOSS.length]; list.push({ t, type, p: i }); if (type === 'marshal') for (let j = 0; j < 10; j++) list.push({ t: t += .4, type: j % 3 ? 'infantry' : 'plate', p: i }); t += 7; }
   return list;
@@ -266,7 +267,7 @@ const TRICKS = {
   drum(g, f) { for (const o of [f, ...pals(g, f, 84, true)]) { o.drum = true; o.slow = 0; o.slowT = 0; o.stun = 0; } },
   march(g, f, F) { for (const o of pals(g, f, 92, true)) { f.ward = true; o.parade = true; o.slow = Math.max(o.slow, 1 - F.sp * (1 - f.slow) / FOES[o.type].sp); } },
   fix(g, f, F, dt) { for (const o of pals(g, f, 78)) { const O = FOES[o.type]; if (!O.wheels) continue; o.hp = Math.min(o.max, o.hp + 16 * hpScale(g, f.w) * (g.team || 1) * dt); o.armor = Math.min(O.armor, o.armor + .08 * dt); o.fix = true; } },
-  cut(g, f) { f.slow = 0; f.slowT = 0; for (const t of g.towers) if (t.kind === 'wire' && !(t.stun > 0) && Math.hypot(t.x - f.x, t.y - f.y) < rangeOf(t)) { t.stun = 8; g.fx.push({ k: 'ring', x: f.x, y: f.y, r: 26, t: .4, c: '#e9ddc0' }); } },
+  cut(g, f) { f.slow = 0; f.slowT = 0; for (const t of g.towers) if (t.kind === 'wire' && !(f.did || (f.did = [])).includes(t.id) && Math.hypot(t.x - f.x, t.y - f.y) < rangeOf(t)) { f.did.push(t.id); t.stun = Math.max(t.stun, 8); g.fx.push({ k: 'ring', x: f.x, y: f.y, r: 26, t: .4, c: '#e9ddc0' }); } },
   snipe(g, f) { // one tower each, and never two snipers on the same one
     let t = f.mark; const far = t => Math.hypot(t.x - f.x, t.y - f.y); if (t && (!g.towers.includes(t) || far(t) > 185)) t = null;
     if (!t) for (const o of g.towers) if (far(o) < 165 && (!t || far(o) < far(t)) && !g.foes.some(e => e !== f && e.hp > 0 && e.mark === o)) t = o; f.mark = t; if (t) t.stun = Math.max(t.stun, .12);
@@ -334,7 +335,7 @@ function wound(g, u, dmg) { u.hp -= dmg * u.tough; u.hit = .12; if (u.hp <= 0 &&
 const SMOKE = 120; // how close a tower must be to see through smoke
 const antiOf = (s, f) => s.anti && plated(f) ? s.anti : 1;
 function stepTower(g, t, dt) {
-  t.kick = Math.max(0, t.kick - dt * 6); t.on = false; if (groundOf(g, t.pad).pow > 1 && g.foes.length && (t.shellT -= dt) <= 0) { t.shellT = 14; t.stun = 3; g.fx.push({ k: 'blast', x: t.x, y: t.y - 8, r: 32, t: .5 }); g.ev.push('boom'); } if (t.stun > 0) { t.stun -= dt; return; }
+  t.kick = Math.max(0, t.kick - dt * 6); t.on = false; if (groundOf(g, t.pad).pow > 1 && g.foes.length && (t.shellT -= dt) <= 0) { t.shellT = 14; t.stun = Math.max(t.stun, 3); g.fx.push({ k: 'blast', x: t.x, y: t.y - 8, r: 32, t: .5 }); g.ev.push('boom'); } if (t.stun > 0) { t.stun -= dt; return; }
   const s = statOf(t), mul = (1 + t.buff) * t.pow, R = rangeOf(t); t.cool -= dt * (1 + t.haste); t.aux -= dt; const x = k => abil(t, k);
   // abilities on a timer
   if (t.aux <= 0 && t.lv === 4) {
