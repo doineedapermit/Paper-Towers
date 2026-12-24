@@ -38,7 +38,7 @@ let vid = 1;
 const newView = pick => Object.assign(newGame(pick.map, pick.mode, pick.diff), { at: now(), gap: 1000 });
 function feedView(v, s) {
   const t = now(), m = MAPS[v.map]; v.gap = Math.max(400, Math.min(2000, t - v.at)); v.at = t;
-  Object.assign(v, { wave: s.wave, lives: s.lives, over: s.over, won: s.won, storm: !!m.storm && s.wave > 0 && s.wave % 3 === 0 });
+  Object.assign(v, { wave: s.wave, lives: s.lives, over: s.over, won: s.won, storm: !!m.storm && s.wave > 0 && s.wave % 3 === 0, gas: !!m.gas && s.wave > 0 && s.wave % 2 === 0 });
   const old = new Map(v.towers.map(o => [o.pad, o]));
   v.towers = s.towers.map(([pad, kind, lv, br]) => { const [x, y] = m.pads[pad], o = old.get(pad), keep = o && o.kind === kind; return Object.assign(keep ? o : { id: vid++, aim: Math.PI }, { pad, kind, lv, br, x, y, ab: {}, spent: 0, cool: 0, aux: 6, shots: 0, kick: 0, born: -99, buff: 0, haste: 0, maps: 0, stun: 0, pow: 1, rm: 1, on: false }); });
   const pool = v.foes.slice();

@@ -15,23 +15,33 @@ const MAPS = [
     roads: (() => { const a = [[-40, 105], [100, 105], [190, 170], [165, 290], [105, 385], [170, 475], [300, 480]], z = [[770, 290], [795, 385], [868, 402]]; return [[...a, [385, 415], [395, 310], [335, 220], [385, 115], [515, 80], [640, 115], [695, 215], ...z], [...a, [430, 500], [560, 498], [650, 430], [560, 345], [585, 255], [695, 240], ...z]]; })(), pads: [] },
   { id: 'bridge', name: 'Twin Bridges', stars: 2, note: 'Two roads, one river. You can blow the bridges', blow: true, gold: 330, hp: .9, grow: 1.125, hq: [890, 425], sky: [-40, 280], river: [[500, -30], [470, 90], [505, 210], [470, 320], [500, 440], [475, 600]],
     roads: [[[-40, 80], [130, 80], [250, 120], [330, 215], [420, 165], [560, 155], [655, 85], [775, 125], [785, 235], [705, 310], [765, 405], [868, 427]], [[-40, 480], [100, 480], [165, 385], [95, 285], [190, 225], [285, 325], [330, 450], [430, 478], [565, 465], [640, 395], [705, 310], [765, 405], [868, 427]]], pads: [] },
-  { id: 'ridge', name: 'Winter Ridge', stars: 3, note: 'Attacked from both sides. Every third wave, a blizzard cuts tower range', storm: true, gold: 420, hp: .73, grow: 1.125, hq: [480, 300], sky: [1000, 60],
+  { id: 'ridge', name: 'Winter Ridge', stars: 3, note: 'Attacked from both sides. Every third wave, a blizzard cuts tower range', storm: true, gold: 420, hp: .73, grow: 1.125, hq: [480, 300], sky: [1000, 60], via: [[720, 190], [430, 40], [130, 230]],
     roads: [[[-40, 80], [150, 85], [300, 60], [470, 95], [640, 65], [800, 100], [870, 220], [780, 310], [860, 430], [740, 500], [600, 470], [560, 375], [505, 318]], [[-40, 500], [130, 500], [280, 510], [385, 455], [300, 375], [150, 395], [85, 290], [160, 195], [300, 190], [370, 270], [455, 312]]], pads: [] },
   { id: 'night', name: 'Night Raid', stars: 4, note: 'Roads that cross. Towers see less in the dark unless a command post lights them', dark: true, gold: 420, hp: .73, grow: 1.135, hq: [890, 205], sky: [-40, 300],
     roads: [[[-40, 120], [110, 115], [235, 190], [355, 330], [500, 425], [655, 440], [765, 365], [705, 255], [785, 175], [868, 207]], [[-40, 455], [110, 455], [235, 375], [355, 220], [475, 110], [610, 120], [705, 255], [785, 175], [868, 207]]], pads: [] },
   { id: 'salient', name: 'The Salient', stars: 5, note: 'Three roads at once and no shared ground', gold: 540, hp: .62, grow: 1.165, hq: [480, 485], sky: [-40, 40],
     roads: [[[-40, 250], [95, 250], [180, 130], [295, 105], [330, 225], [240, 335], [300, 450], [452, 485]], [[1000, 250], [865, 250], [780, 130], [665, 105], [630, 225], [720, 335], [660, 450], [508, 485]], [[480, -40], [480, 60], [520, 150], [440, 240], [520, 330], [482, 440]]], pads: [] },
+  // elite maps: each breaks a habit the first five teach
+  { id: 'gas', name: 'Gas Valley', stars: 6, elite: 1, note: 'Every second wave rolls in with gas. Soldiers choke and only high ground fights at full strength', gas: true, gold: 520, hp: .68, grow: 1.16, hq: [78, 305], sky: [1000, 300],
+    roads: [[[1000, 90], [850, 85], [750, 170], [620, 110], [480, 80], [345, 125], [320, 235], [215, 305], [100, 308]], [[1000, 470], [870, 475], [790, 370], [660, 330], [560, 420], [420, 480], [280, 470], [205, 395], [215, 305], [100, 308]]], pads: [] },
+  { id: 'rail', name: 'Iron Line', stars: 7, elite: 2, note: 'Everything on wheels takes the railway straight to your door. Everyone else walks around', rail: true, gold: 600, hp: .66, grow: 1.165, hq: [890, 300], sky: [-40, 200],
+    roads: [[[-40, 290], [300, 290], [600, 290], [868, 302]], [[-40, 90], [120, 90], [230, 160], [330, 90], [470, 80], [560, 165], [680, 90], [790, 115], [800, 220], [868, 302]], [[-40, 490], [130, 490], [230, 415], [350, 485], [500, 490], [600, 410], [715, 480], [800, 430], [805, 350], [868, 302]]], pads: [] },
+  { id: 'noman', name: "No Man's Land", stars: 8, elite: 3, note: 'Four roads and constant shelling. Every 12 seconds, two of your towers are knocked out', shelled: true, gold: 720, hp: .6, grow: 1.17, hq: [480, 310], sky: [-40, 270], via: [[250, 20], [700, 20], [640, 230]],
+    roads: [[[-40, 90], [130, 80], [290, 70], [350, 160], [250, 230], [330, 300], [455, 318]], [[1000, 90], [830, 80], [670, 70], [610, 160], [710, 230], [630, 300], [505, 318]], [[-40, 440], [90, 440], [190, 385], [265, 480], [400, 490], [415, 400], [470, 330]], [[1000, 440], [870, 440], [770, 385], [695, 480], [560, 490], [545, 400], [490, 330]]], pads: [] },
 ];
 MAPS[0].pads = [[670,340],[220,400],[110,220],[830,280],[740,410],[250,200],[320,400],[760,200],[610,180],[480,420],[70,320],[240,300],[80,470],[170,70],[830,460]];
 MAPS[1].pads = [[790,330],[700,430],[210,330],[690,210],[220,170],[610,340],[50,370],[790,480],[120,160],[330,280],[250,420],[330,120],[380,400],[420,230],[550,90]];
 MAPS[2].pads = [[260,450],[180,280],[450,390],[330,310],[290,120],[740,400],[400,190],[760,170],[80,430],[120,150],[860,320],[620,370],[520,460],[50,220],[420,510]];
 MAPS[3].pads = [[790,280],[730,140],[660,320],[230,280],[390,270],[610,220],[310,180],[310,380],[520,160],[70,170],[70,400],[570,380],[160,210],[160,360],[750,460]];
 MAPS[4].pads = [[220,200],[740,200],[550,210],[400,140],[600,360],[570,90],[380,260],[430,360],[320,360],[180,290],[780,290],[60,180],[900,180],[170,70],[220,450]];
-for (const m of MAPS) { m.paths = m.roads.map(curve); m.air = curve([m.sky, [(m.sky[0] + m.hq[0]) / 2, (m.sky[1] + m.hq[1]) / 2 - 70], [m.hq[0], m.hq[1] - 30]]); }
+MAPS[5].pads = [[270,360],[210,240],[150,410],[710,410],[450,150],[720,100],[910,400],[700,260],[480,400],[910,160],[290,100],[590,160],[370,420],[370,270],[580,310]];
+MAPS[6].pads = [[730,360],[710,210],[860,380],[400,160],[250,490],[490,400],[140,180],[620,490],[580,60],[90,370],[870,160],[550,230],[340,370],[270,210],[610,350]];
+MAPS[7].pads = [[470,420],[620,380],[340,380],[230,150],[730,150],[370,250],[590,250],[120,490],[840,490],[190,320],[770,320],[50,360],[910,360],[50,150],[910,150]];
+for (const m of MAPS) { m.paths = m.roads.map(curve); m.air = curve([m.sky, ...(m.via || [[(m.sky[0] + m.hq[0]) / 2, (m.sky[1] + m.hq[1]) / 2 - 70]]), [m.hq[0], m.hq[1] - 30]]); }
 // ---------- modes and difficulty ----------
 const MODES = {
   endless: { name: 'Last stand', hint: 'Endless waves. Whoever gets furthest wins.' },
-  speed: { name: 'Blitz', hint: 'Clear 10 waves fastest. Every life lost adds 5 seconds.', goal: 10 },
+  speed: { name: 'Blitz', hint: 'Clear 10 rushed waves of tougher enemies, fastest. Every life lost adds 10 seconds.', goal: 10, hp: 1.4, gap: 14 },
   chest: { name: 'War chest', hint: 'All your gold up front and none after. Get furthest.' },
   iron: { name: 'One life', hint: 'One leak and it is over. Get furthest.' },
 };
@@ -114,9 +124,9 @@ const FOES = {
   sapper:   { name: 'Sapper', hp: 130, sp: 50, gold: 15, atk: 12, armor: .1, r: 12, dig: true, cost: 2, note: 'Tunnels under the middle of the road.' },
   tank:     { name: 'Tank', hp: 560, sp: 27, gold: 34, atk: 40, armor: .6, r: 23, wheels: true, cost: 4, note: 'Slow and heavily armored.' },
   bomber:   { name: 'Bomber', hp: 260, sp: 50, gold: 26, atk: 0, armor: .1, r: 24, fly: true, bomb: 5, cost: 3, note: 'Bombs knock towers out for 3 seconds.' },
-  landship: { name: 'Landship', hp: 2000, sp: 22, gold: 180, atk: 0, armor: .45, r: 34, wheels: true, bomb: 6, cost: LIVES, boss: true, note: 'Boss. Its guns knock out towers.' },
-  airship:  { name: 'Airship', hp: 1650, sp: 26, gold: 220, atk: 0, armor: 0, r: 38, fly: true, bomb: 5, cost: LIVES, boss: true, note: 'Boss. Bring flak.' },
-  train:    { name: 'Armored train', hp: 2600, sp: 34, gold: 260, atk: 0, armor: .55, r: 36, wheels: true, bomb: 5, cost: LIVES, boss: true, note: 'Boss. Faster than it looks.' },
+  landship: { name: 'Landship', hp: 2000, sp: 22, gold: 180, atk: 0, armor: .45, r: 34, wheels: true, bomb: 6, cost: 6, boss: true, note: 'Boss. Its guns knock out towers.' },
+  airship:  { name: 'Airship', hp: 1650, sp: 26, gold: 220, atk: 0, armor: 0, r: 38, fly: true, bomb: 5, cost: 6, boss: true, note: 'Boss. Bring flak.' },
+  train:    { name: 'Armored train', hp: 2600, sp: 34, gold: 260, atk: 0, armor: .55, r: 36, wheels: true, bomb: 5, cost: 6, boss: true, note: 'Boss. Faster than it looks.' },
 };
 const BOSS = ['landship', 'airship', 'train'];
 function rngOf(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -141,8 +151,10 @@ const hpScale = (g, n) => Math.pow(MAPS[g.map].grow, n - 1); // harder maps star
 // ---------- game ----------
 // Ids and dice live in the game itself, so the same moves give the same result on every device.
 const dice = g => { let t = g.seed = g.seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-function newGame(map = 0, mode = 'endless', diff = 'regular') { const max = mode === 'iron' ? 1 : LIVES; return { map, mode, diff, max, uid: 1, seed: map * 97 + 5, won: false, storm: false, blown: 0, wave: 0, gold: mode === 'chest' ? 2800 + MAPS[map].gold : MAPS[map].gold, lives: max, kills: 0, time: 0, over: false, towers: [], foes: [], shots: [], units: [], puddles: [], fx: [], queue: [], next: null, cd: { rain: 0, help: 0, blow: 0 }, rain: [], ev: [], log: [] }; }
+function newGame(map = 0, mode = 'endless', diff = 'regular') { const max = mode === 'iron' ? 1 : LIVES; return { map, mode, diff, max, uid: 1, seed: map * 97 + 5, won: false, storm: false, gas: false, barT: 12, blown: 0, wave: 0, gold: mode === 'chest' ? 2800 + MAPS[map].gold : MAPS[map].gold, lives: max, kills: 0, time: 0, over: false, towers: [], foes: [], shots: [], units: [], puddles: [], fx: [], queue: [], next: null, cd: { rain: 0, help: 0, blow: 0 }, rain: [], ev: [], log: [] }; }
 const M = g => MAPS[g.map];
+// Which road an enemy takes. On a railway map, wheels ride the rails and everyone else walks.
+const lane = (m, type, p) => m.rail ? FOES[type].wheels ? 0 : 1 + p % (m.paths.length - 1) : p % m.paths.length;
 const towerAt = (g, pad) => g.towers.find(t => t.pad === pad);
 function postFor(g, t) { let b = null, bd = 1e9; for (const r of M(g).paths) for (const p of r.pts) { const d = Math.hypot(p.x - t.x, p.y - t.y); if (d < bd && p.x > 20) { bd = d; b = p; } } return b; }
 const groundOf = (g, pad) => GROUND[M(g).ground[pad]];
@@ -163,21 +175,21 @@ const refund = t => Math.floor(t.spent * .7);
 function sell(g, t) { if (ended(g) || !g.towers.includes(t)) return; g.gold += refund(t); g.towers = g.towers.filter(o => o !== t); g.units = g.units.filter(u => u.tower !== t); g.foes.forEach(f => f.held = null); retune(g); g.ev.push('sell'); }
 function retune(g) {
   const reach = s => statOf(s).range * groundOf(g, s.pad).range * (g.storm ? .8 : 1);
-  for (const t of g.towers) { t.buff = t.haste = t.maps = 0; t.lit = t.kind === 'command'; t.pow = groundOf(g, t.pad).pow; if (t.kind !== 'command') for (const s of g.towers) if (s.kind === 'command' && !(s.stun > 0) && Math.hypot(s.x - t.x, s.y - t.y) <= reach(s)) { t.lit = true; t.buff = Math.max(t.buff, statOf(s).buff * groundOf(g, s.pad).pow); t.haste = Math.max(t.haste, abil(s, 'haste')); t.maps = Math.max(t.maps, abil(s, 'maps')); } }
+  for (const t of g.towers) { t.buff = t.haste = t.maps = 0; t.lit = t.kind === 'command'; t.pow = groundOf(g, t.pad).pow * (g.gas && M(g).ground[t.pad] !== 'high' ? .7 : 1); if (t.kind !== 'command') for (const s of g.towers) if (s.kind === 'command' && !(s.stun > 0) && Math.hypot(s.x - t.x, s.y - t.y) <= reach(s)) { t.lit = true; t.buff = Math.max(t.buff, statOf(s).buff * groundOf(g, s.pad).pow); t.haste = Math.max(t.haste, abil(s, 'haste')); t.maps = Math.max(t.maps, abil(s, 'maps')); } }
   for (const t of g.towers) t.rm = (1 + t.maps) * groundOf(g, t.pad).range * (M(g).dark && !t.lit ? .82 : 1) * (g.storm ? .8 : 1);
   for (const t of g.towers) if (t.kind === 'dugout') { const n = 3 + abil(t, 'men'); let have = g.units.filter(u => u.tower === t).length; while (have < n) g.units.push({ id: g.uid++, tower: t, slot: have++, x: t.x, y: t.y, hp: 1e9, foe: null, dead: 0, hit: 0, face: -1 }); }
   for (const u of g.units) if (u.tower) { const s = statOf(u.tower), p = postFor(g, u.tower), o = [[0, -14], [-16, 8], [16, 10], [-24, -10], [24, -8], [0, 20]][u.slot]; u.hx = p.x + o[0]; u.hy = p.y + o[1]; u.max = s.hp * u.tower.pow; u.hp = Math.min(u.hp, u.max); u.dmg = s.dmg * u.tower.pow * (1 + u.tower.buff) * (1 + abil(u.tower, 'drill')); u.tough = s.tough || 1; u.pierce = s.pierce || 0; u.regen = 1 + abil(u.tower, 'heal'); u.reach = 72 * u.tower.rm * s.range / 100; }
 }
 const bonusOf = g => g.next == null || g.mode === 'chest' ? 0 : Math.round(g.next * 1.6);
 function callWave(g) {
-  const goal = MODES[g.mode].goal; if (ended(g) || g.queue.length || (goal && g.wave >= goal)) return 0; const bonus = bonusOf(g); g.gold += bonus; g.wave++; g.storm = !!M(g).storm && g.wave % 3 === 0; retune(g); g.next = null; const P = M(g).paths.length;
-  g.queue = makeWave(g.wave, M(g).stars).map(q => ({ type: q.type, p: q.p % P, t: g.time + .4 + q.t }));
+  const goal = MODES[g.mode].goal; if (ended(g) || g.queue.length || (goal && g.wave >= goal)) return 0; const bonus = bonusOf(g); g.gold += bonus; g.wave++; g.storm = !!M(g).storm && g.wave % 3 === 0; g.gas = !!M(g).gas && g.wave % 2 === 0; retune(g); g.next = null;
+  g.queue = makeWave(g.wave, M(g).stars).map(q => ({ type: q.type, p: lane(M(g), q.type, q.p), t: g.time + .4 + q.t }));
   for (const t of g.towers) { const m = (statOf(t).mint || 0) + abil(t, 'bonds'); if (m && earn(g, m)) { g.fx.push({ k: 'text', x: t.x, y: t.y - 50, s: '+' + m, t: 1.2 }); } }
   if (g.wave === 1) g.t0 = g.time; g.ev.push('wave'); return bonus;
 }
-function spawn(g, type, p, d = -10, w = Math.max(1, g.wave), free = false) { const F = FOES[type], hp = F.hp * M(g).hp * DIFFS[g.diff].hp * hpScale(g, w); const road = F.fly ? M(g).air : M(g).paths[p]; g.foes.push({ id: g.uid++, type, road, p, d, off: F.boss || F.r > 15 ? (F.fly ? (g.uid * 37 % 90) - 45 : 0) : (g.uid * 37 % 21) - 10, hp, max: hp, armor: F.armor, slow: 0, slowT: 0, slowV: 0, stun: 0, burn: 0, burnT: 0, vuln: 0, vulnT: 0, calm: 0, pushed: 0, w, free, held: null, x: -60, y: -60, a: 0, atkT: 0, healT: 1, bombT: 3, flash: 0 }); }
+function spawn(g, type, p, d = -10, w = Math.max(1, g.wave), free = false) { const F = FOES[type], hp = F.hp * M(g).hp * DIFFS[g.diff].hp * (MODES[g.mode].hp || 1) * hpScale(g, w); const road = F.fly ? M(g).air : M(g).paths[p]; g.foes.push({ id: g.uid++, type, road, p, d, off: F.boss || F.r > 15 ? (F.fly ? (g.uid * 37 % 90) - 45 : 0) : (g.uid * 37 % 21) - 10, hp, max: hp, armor: F.armor, slow: 0, slowT: 0, slowV: 0, stun: 0, burn: 0, burnT: 0, vuln: 0, vulnT: 0, calm: 0, pushed: 0, w, free, held: null, x: -60, y: -60, a: 0, atkT: 0, healT: 1, bombT: 3, flash: 0 }); }
 // A raid another player paid to send here.
-function raid(g) { if (ended(g) || !g.wave) return false; for (let i = 0; i < 6; i++) g.queue.push({ type: i === 5 && g.wave > 4 ? 'plate' : 'runner', p: i % M(g).paths.length, t: g.time + .5 + i * .45, free: true }); g.queue.sort((a, b) => a.t - b.t); return true; }
+function raid(g) { if (ended(g) || !g.wave) return false; for (let i = 0; i < 6; i++) g.queue.push({ type: i === 5 && g.wave > 4 ? 'plate' : 'runner', p: lane(M(g), 'runner', i), t: g.time + .5 + i * .45, free: true }); g.queue.sort((a, b) => a.t - b.t); return true; }
 function cast(g, spell, x, y) {
   if (ended(g) || !(spell in g.cd) || g.cd[spell] > 0) return false;
   if (spell === 'blow') { if (!M(g).blow || g.gold < BLOW) return false; g.gold -= BLOW; g.cd.blow = 60; g.blown = 6; for (const f of g.foes) { const z = f.road.span; if (z && f.hp > 0 && f.d > z[0] - 10 && f.d < z[1] + 10) hurt(g, f, FOES[f.type].boss ? f.max * .25 : f.max * 9, 1); } for (const p of M(g).paths) { const q = pointAt(p, (p.span[0] + p.span[1]) / 2); for (const o of [-24, 0, 24]) g.fx.push({ k: 'blast', x: q.x + o, y: q.y, r: 52, t: .8 }); } g.ev.push('boom'); return true; }
@@ -207,7 +219,9 @@ function step(g, dt) {
   if (ended(g)) return tickFx(g, dt);
   g.time += dt; g.blown = Math.max(0, g.blown - dt); for (const k in g.cd) g.cd[k] = Math.max(0, g.cd[k] - dt);
   while (g.queue.length && g.queue[0].t <= g.time) { const q = g.queue.shift(); spawn(g, q.type, q.p, -10, undefined, !!q.free); }
-  if (g.wave && !g.queue.length) { if (g.next == null) g.next = 24; g.next -= dt; if (!g.foes.length && g.next > 8) g.next = 8; if (g.next <= 0) { g.next = null; callWave(g); } const goal = MODES[g.mode].goal; if (goal && g.wave >= goal && !g.queue.length) { g.next = 0; if (!g.foes.length) { g.won = true; g.ev.push('won'); return; } } }
+  if (g.wave && !g.queue.length) { if (g.next == null) g.next = MODES[g.mode].gap || 24; g.next -= dt; if (!g.foes.length && g.next > 8) g.next = 8; if (g.next <= 0) { g.next = null; callWave(g); } const goal = MODES[g.mode].goal; if (goal && g.wave >= goal && !g.queue.length) { g.next = 0; if (!g.foes.length) { g.won = true; g.ev.push('won'); return; } } }
+  if (M(g).shelled && g.foes.length && (g.barT -= dt) <= 0) { g.barT = 12; const up = g.towers.filter(t => !(t.stun > 0)); for (let i = 0; i < 2 && up.length; i++) { const t = up.splice(Math.floor(dice(g) * up.length), 1)[0]; t.stun = 3.5; g.fx.push({ k: 'blast', x: t.x, y: t.y - 8, r: 38, t: .6 }); g.ev.push('boom'); } }
+  if (g.gas && g.foes.length) for (const u of g.units) if (!(u.dead > 0)) { const h = u.hit; wound(g, u, u.max * .05 * dt / (u.tough || 1)); u.hit = h; }
   const officers = g.foes.filter(f => FOES[f.type].rally);
   for (const f of g.foes) {
     const F = FOES[f.type]; f.flash = Math.max(0, f.flash - dt); f.vulnT -= dt; f.slowT -= dt; f.stun -= dt; f.calm -= dt;
@@ -281,8 +295,8 @@ function stepUnit(g, u, dt) {
 }
 function tickFx(g, dt) { for (const f of g.fx) { if (f.life == null) f.life = f.t; f.t -= dt; } g.fx = g.fx.filter(f => f.t > 0); }
 
-// Seconds on the clock in Blitz, with 5 added for each life lost. Game time, so 2x speed gives no edge.
-const clockOf = g => g.time - (g.t0 || 0) + (g.max - g.lives) * 5;
+// Seconds on the clock in Blitz, with 10 added for each life lost.
+const clockOf = g => g.time - (g.t0 || 0) + (g.max - g.lives) * 10;
 
 // ---------- a simple computer player, used for the practice bots and for balance tests ----------
 function autoPlay(g, plan) {
