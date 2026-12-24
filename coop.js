@@ -14,10 +14,11 @@ function create(pick, ids) {
 function begin(T) { const g = T.g = newGame(T.pick.map, T.pick.mode, T.pick.diff); g.co = true; g.gold = 0; g.team = 1 + HP * (T.on.length - 1); T.purse = {}; T.cds = {}; for (const id of T.on) { T.purse[id] = share(T.pick, T.on.length); T.cds[id] = freshCd(); } }
 function split(T) { const g = T.g, n = T.on.length; if (g.gold > 0 && n) { const each = g.gold * (1 + PAY * (n - 1)) / n; for (const id of T.on) T.purse[id] += each; } g.gold = 0; }
 function advance(T) { const g = T.g; g.gold = 0; g.cd = {}; for (const id in T.cds) for (const k in T.cds[id]) T.cds[id][k] = Math.max(0, T.cds[id][k] - TICK); step(g, TICK); split(T); T.tick++; }
-// Commands: b pad kind, u pad branch, a pad ability, s pad, x spell x y, w (send wave), n (new game), j (joined), q (left)
+// Commands: b pad kind, u pad branch, a pad ability, s pad, r pad x y (move a dugout's soldiers), x spell x y, w (send wave), n (new game), j (joined), q (left)
 function clean(c, T) {
   if (!Array.isArray(c) || !T) return null; const [k, a, b, d] = c, pad = int(a, 0, MAPS[T.pick.map].pads.length - 1);
   if (k === 'b') return pad && own(TOWERS, b) ? [k, a, b] : null; if (k === 'u' || k === 'a') return pad && int(b, 0, 1) ? [k, a, b] : null; if (k === 's') return pad ? [k, a] : null;
+  if (k === 'r') { const m = MAPS[T.pick.map]; return pad && real(b, 0, m.w || W) && real(d, 0, m.h || H) ? [k, a, Math.round(b), Math.round(d)] : null; }
   if (k === 'x') return ['rain', 'help', 'blow'].includes(a) && real(b, -50, W + 50) && real(d, -50, H + 50) ? [k, a, Math.round(b), Math.round(d)] : null; return k === 'w' || k === 'n' ? [k] : null;
 }
 function apply(T, who, c) { // the same command on the same tick has the same result everywhere
@@ -27,7 +28,7 @@ function apply(T, who, c) { // the same command on the same tick has the same re
   if (!T.on.includes(who)) return false; if (k === 'n') { if (!ended(g)) return false; begin(T); return true; } if (ended(g)) return false;
   if (k === 'w') { if (g.queue.length || (MODES[g.mode].goal && g.wave >= MODES[g.mode].goal)) return false; g.gold = 0; callWave(g); split(T); return true; }
   g.gold = T.purse[who]; g.cd = T.cds[who]; const t = k === 'x' ? null : towerAt(g, a); let ok = false;
-  if (k === 'b') { const v = build(g, a, b); if (v) v.owner = who; ok = !!v; } else if (k === 'u') ok = !!t && upgrade(g, t, b); else if (k === 'a') ok = !!t && buyAbility(g, t, b);
+  if (k === 'b') { const v = build(g, a, b); if (v) v.owner = who; ok = !!v; } else if (k === 'u') ok = !!t && upgrade(g, t, b); else if (k === 'a') ok = !!t && buyAbility(g, t, b); else if (k === 'r') ok = !!t && rally(g, t, b, d);
   else if (k === 's') { if (t && maySell(T, who, t)) { sell(g, t); ok = true; } } else if (k === 'x') ok = !!cast(g, a, b, d);
   T.purse[who] = g.gold; g.gold = 0; return ok;
 }
@@ -47,7 +48,7 @@ function unpack(s) { // throws on anything that is not a state
   const m = MAPS[s.pick[0]], roads = [...m.paths, m.air], out = s.nodes.map(n => Array.isArray(n) ? [] : {});
   const dec = v => { if (v === null || typeof v !== 'object') return v; if ('i' in v) return out[v.i]; if ('r' in v) return roads[v.r]; return v.x === 'u' ? undefined : Number(v.x); };
   s.nodes.forEach((n, i) => { if (Array.isArray(n)) n.forEach(v => out[i].push(dec(v))); else for (const [k, v] of n.o) if (k !== '__proto__') out[i][k] = dec(v); });
-  const g = out[0]; Object.assign(g, { fx: [], ev: [], log: [] }); if (g.map !== s.pick[0] || !own(MODES, g.mode) || g.towers.some(t => !own(TOWERS, t.kind) || !m.pads[t.pad] || !int(t.lv, 1, 4)) || g.foes.some(f => !own(FOES, f.type))) throw Error('bad state');
+  const g = out[0]; Object.assign(g, { fx: [], ev: [], log: [] }); if (g.map !== s.pick[0] || !own(MODES, g.mode) || g.towers.some(t => !own(TOWERS, t.kind) || !m.pads[t.pad] || !int(t.lv, 1, 4)) || g.foes.some(f => !own(FOES, f.type)) || g.towers.some(t => t.kind === 'dugout' && !(t.post && real(t.post.x, -1e4, 1e4) && real(t.post.y, -1e4, 1e4)))) throw Error('bad state');
   const T = { pick: { map: s.pick[0], mode: s.pick[1], diff: s.pick[2] }, on: s.on.map(String), purse: {}, cds: {}, tick: s.tick, g }; for (const id of Object.keys(s.purse)) { T.purse[id] = +s.purse[id] || 0; T.cds[id] = { ...freshCd(), ...s.cds[id] }; } return T;
 }
 
