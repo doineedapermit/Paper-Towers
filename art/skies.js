@@ -70,7 +70,7 @@ const L = {
   gas: { sky: 'overcast', low: 0x7f7c40, high: 0xa2985a, trees: { snag: 5, birch: 2, bush: 1 }, craters: .4, extra: ['line', 'wire', 'graves'] },
   drops: { snow: .42, patchy: 1, low: 0x757550, high: 0x9b9670, sky: 'thaw', trees: { birch: 5, spruce: 3 }, grass: .5, extra: ['sledge'] },
   marsh: { low: 0x5c6b41, high: 0x828450, spot: 0x4c5e3c, sky: 'misty', trees: { snag: 3, birch: 3, willow: 2, bush: 2 }, woods: .55, amp: 12, extra: ['reeds', 'reeds', 'boardwalk'], marsh: 1 },
-  rail: { low: 0x9a7f45, high: 0xb99c5b, spot: 0x7f7a42, trees: { autumn: 4, birch: 3, bush: 2 }, sky: 'golden', extra: ['telegraph', 'boxcars'] },
+  rail: { low: 0x85794a, high: 0xa29a66, spot: 0x7f7a42, trees: { autumn: 4, birch: 3, bush: 2 }, sky: 'golden', extra: ['telegraph', 'boxcars'] },
   junction: { field: .8, low: 0x8a8250, high: 0xb3a468, crops: [0x86694a, 0x9b7b55, 0xb09a5c, 0xc8b272, 0x73834a, 0x929a58], sky: 'overcast', extra: ['telegraph', 'hay'] , woods: .3 },
   fords: { field: .3, hedge: .3, crops: [0x86694a, 0x9b7b55, 0xb09a5c, 0xc8b272, 0x6d8249, 0x8f9a58], low: 0x6d7a47, high: 0x9b9c5c, sky: 'day', trees: { oak: 3, birch: 3, willow: 3, bush: 2 }, extra: ['raft', 'hay', 'cart', 'fence'], woods: .55 },
   retreat: { snow: .62, patchy: 1, low: 0x7f7c5c, high: 0xa8a184, sky: 'snowfall', trees: { birch: 4, spruce: 4, snag: 2 }, extra: ['carts', 'graves'], grass: .3, woods: .45 },
