@@ -132,7 +132,7 @@ M.drop = { ...M.plane, len: 32, build(k) { plane(k, { col: '#7f9fc4', wing: '#a9
 M.ace = { ...M.plane, len: 24, build(k) { plane(k, { col: '#d23425', wing: '#d9402e', tail: '#f4eee0', scarf: '#f4eee0' }); const P = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * PI; P.push([22 + sin(a) * 3.6, -cos(a) * 4.4]); } for (let i = 0; i <= 8; i++) { const a = i / 8 * PI; P.push([-22 - sin(a) * 3.6, cos(a) * 4.4]); } k.on(4, 3.6, 0, PI / 2, 0, PI / 2, q => q.mat('canvas').slab(P, 1, '#c02c1f', .4, .12)); k.on(6, 16, 0, PI / 2, 0, PI / 2, q => q.mat('canvas').slab(P.map(p => [p[0] * 1.1, p[1]]), 1, '#e24a35', .4, .12)); for (const s of [-1, 1]) { k.mat('wood').rod([6, 9, 17 * s], [6.6, 16, 17 * s], .5, '#f0e0b8'); badge2(k, 6, 16.7, 17 * s, 3.8); } } };
 const badge2 = (k, x, y, z, r) => k.on(x, y, z, q => { q.mat('paint').lathe([[0, .1], [r, .1], [r, 0]].reverse(), 14, '#f4eee0'); for (const a of [0, PI / 2]) q.on(0, .15, 0, a, e => e.box(r * 1.7, .1, r * .5, '#23211f', 0)); });
 // our own scout, for the air strike
-M.scout = { ...M.plane, build(k) { plane(k, { col: '#e6cf95', wing: '#f0dfae', tail: BLUE, scarf: BLUE }); } };
+M.scout = { ...M.plane, build(k) { k.ours = 1; plane(k, { col: '#e6cf95', wing: '#f0dfae', tail: BLUE, scarf: BLUE }); } };
 // small things that lie on the road
 const SMALL = {
   mine(k) { k.mat('iron').lathe([[0, 0], [5.4, 0], [5.8, .8], [5.2, 2.2], [2, 3], [0, 3]], 16, '#6c7458', { edge: .6 }); k.mat('brass').lathe([[1.7, 2.8], [1.6, 4], [0, 4.2]], 9, '#d8ae55'); k.mat('paint').on(0, 2.5, 0, q => q.lathe([[4.4, -.3], [4, 0], [3.4, .2]], 16, RED)); },
