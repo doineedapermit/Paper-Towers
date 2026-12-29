@@ -85,14 +85,17 @@ function ring(force) {
   const big = sw > 700 && sh > 430, size = big ? 62 : 46, m = MAPS[g.map], side = Math.min(sw / 2 - 40, (sh - size - 30) / 2); let R, x, y, up = 0; el.style.setProperty('--s', size + 'px'); el.style.setProperty('--lf', big ? '14px' : '12px');
   if (!t) {
     R = Math.max(88, Math.min(big ? 124 : 100, side)); [x, y] = m.pads[ui.pad];
-    items = KINDS.map((kind, i) => ({ a: -90 + i * 360 / KINDS.length, kind, pill: TOWERS[kind].name, cost: costOf(g, ui.pad, kind), info: `<b>${TOWERS[kind].name}</b> (${TOWERS[kind].role.toLowerCase()}). ${TOWERS[kind].hint} ${describe({ kind }, TOWERS[kind].lv[0]).replace(/^./, c => c.toUpperCase())}.`, card: () => cardOf(TOWERS[kind].name, TOWERS[kind].role, rowsOf(kind, TOWERS[kind].lv[0], groundOf(g, ui.pad).pow, items[i].r), null, TOWERS[kind].hint), r: TOWERS[kind].lv[0].range * groundOf(g, ui.pad).range * (m.dark && kind !== 'command' ? .82 : 1), boost: kind === 'command' ? TOWERS[kind].lv[0] : null, act: () => { if (act('b', ui.pad, kind)) close(); } }));
-    const q = groundOf(g, ui.pad); items.base = q.hint ? `<b>${q.name}.</b> ${q.hint}.` : 'Choose a tower.'; items.card = cardOf(q.hint ? q.name : 'Choose a tower', '', null, null, q.hint ? q.hint + '.' : 'Point at one to see its numbers and range.');
+    const kinds = KINDS.filter(k => hasTower(g, k)), later = KINDS.filter(k => !hasTower(g, k)).sort((a, b) => towerFrom(a) - towerFrom(b))[0], soon = later ? ` Next tower: ${TOWERS[later].name.toLowerCase()}, in battle ${towerFrom(later)}.` : '';
+    items = kinds.map((kind, i) => ({ a: -90 + i * 360 / kinds.length, kind, pill: TOWERS[kind].name, cost: costOf(g, ui.pad, kind), info: `<b>${TOWERS[kind].name}</b> (${TOWERS[kind].role.toLowerCase()}). ${TOWERS[kind].hint} ${describe({ kind }, TOWERS[kind].lv[0]).replace(/^./, c => c.toUpperCase())}.`, card: () => cardOf(TOWERS[kind].name, TOWERS[kind].role, rowsOf(kind, TOWERS[kind].lv[0], groundOf(g, ui.pad).pow, items[i].r), null, TOWERS[kind].hint), r: TOWERS[kind].lv[0].range * groundOf(g, ui.pad).range * (m.dark && kind !== 'command' ? .82 : 1), boost: kind === 'command' ? TOWERS[kind].lv[0] : null, act: () => { if (act('b', ui.pad, kind)) close(); } }));
+    const q = groundOf(g, ui.pad); items.base = q.hint ? `<b>${q.name}.</b> ${q.hint}.` : 'Choose a tower.'; items.base += soon; items.card = cardOf(q.hint ? q.name : 'Choose a tower', '', null, null, (q.hint ? q.hint + '.' : 'Point at one to see its numbers and range.') + soon);
   } else {
     const T = TOWERS[t.kind], s = statOf(t); R = big ? 96 : 82; x = t.x; y = t.y; up = 14; const f = (t.pow || 1) * (1 + (t.buff || 0)), rm = t.rm || 1, now = rowsOf(t.kind, s, f, s.range * rm), then = (n, o, note) => cardOf(n, '', rowsOf(t.kind, o, f, o.range * rm), now, note);
     const wing = i => i ? -28 : -152;
-    if (t.lv < 3) items.push({ a: -90, pill: 'Level ' + (t.lv + 1), draw: [t.kind, t.lv + 1, 0], cost: upgradeCost(t), info: `<b>Level ${t.lv + 1}.</b> ${describe(t, T.lv[t.lv])}, range ${T.lv[t.lv].range}.`, card: () => then('Level ' + (t.lv + 1), T.lv[t.lv]), r: T.lv[t.lv].range * (t.rm || 1), boost: t.kind === 'command' ? T.lv[t.lv] : null, act: () => act('u', t.pad, 0) });
+    const top = maxLevel(g, t.kind), closed = (a, pill, d, no, what) => ({ a, pill, draw: d, lock: no, info: `<b>${what}</b> comes in battle ${no} of the campaign.`, card: () => cardOf(what, '', null, null, `Comes in battle ${no} of the campaign.`) });
+    if (t.lv < 4 && t.lv >= top) items.push(closed(-90, t.lv < 3 ? 'Level ' + (t.lv + 1) : 'Final forms', [t.kind, t.lv + 1, 0], levelFrom(t.kind, t.lv + 1), t.lv < 3 ? 'Level ' + (t.lv + 1) : T.br.map(b => b.name).join(' and ')));
+    else if (t.lv < 3) items.push({ a: -90, pill: 'Level ' + (t.lv + 1), draw: [t.kind, t.lv + 1, 0], cost: upgradeCost(t), info: `<b>Level ${t.lv + 1}.</b> ${describe(t, T.lv[t.lv])}, range ${T.lv[t.lv].range}.`, card: () => then('Level ' + (t.lv + 1), T.lv[t.lv]), r: T.lv[t.lv].range * (t.rm || 1), boost: t.kind === 'command' ? T.lv[t.lv] : null, act: () => act('u', t.pad, 0) });
     else if (t.lv === 3) T.br.forEach((b, i) => items.push({ a: wing(i), pill: b.name, draw: [t.kind, 4, i], cost: b.up, info: `<b>${b.name}.</b> ${b.hint}. Then unlocks ${b.ab[0].name} and ${b.ab[1].name}.`, card: () => then(b.name, b, `${b.hint}. Unlocks ${b.ab[0].name} and ${b.ab[1].name}.`), r: b.range * (t.rm || 1), boost: t.kind === 'command' ? b : null, act: () => act('u', t.pad, i) }));
-    else s.ab.forEach((a, i) => { const n = t.ab[a.k] || 0; items.push({ a: wing(i), pill: a.name, icon: FX_ICON[a.k], rank: n, cost: abilityCost(t, i) ?? null, info: `<b>${a.name}.</b> ${a.hint}. ${n ? `Now ${a.f(a.v[n - 1])}` : 'Not bought yet'}${n < 3 ? `, next ${a.f(a.v[n])}` : ', fully upgraded'}.`, card: () => cardOf(a.name, n ? 'Rank ' + n : '', null, null, `${a.hint}.</p><p>${n ? `Now: <b>${a.f(a.v[n - 1])}</b><br>` : ''}${n < 3 ? `Next: <b>${a.f(a.v[n])}</b>` : 'Fully upgraded'}`), act: () => act('a', t.pad, i) }); });
+    else s.ab.forEach((a, i) => { const n = t.ab[a.k] || 0; items.push({ a: wing(i), pill: a.name, icon: FX_ICON[a.k], rank: n, cost: abilityCost(t, i) ?? null, lock: n < 3 && n >= maxRank(g) ? rankFrom(n + 1) : 0, info: `<b>${a.name}.</b> ${a.hint}. ${n ? `Now ${a.f(a.v[n - 1])}` : 'Not bought yet'}${n < 3 ? `, next ${a.f(a.v[n])}` : ', fully upgraded'}.${n < 3 && n >= maxRank(g) ? ` Rank ${n + 1} comes in battle ${rankFrom(n + 1)}.` : ''}`, card: () => cardOf(a.name, n ? 'Rank ' + n : '', null, null, `${a.hint}.</p><p>${n ? `Now: <b>${a.f(a.v[n - 1])}</b><br>` : ''}${n < 3 ? `Next: <b>${a.f(a.v[n])}</b>` : 'Fully upgraded'}${n < 3 && n >= maxRank(g) ? `<br>Rank ${n + 1} comes in battle ${rankFrom(n + 1)}.` : ''}`), act: () => act('a', t.pad, i) }); });
     const sells = !team || Coop.maySell(team.T, room.id, t), moves = t.kind === 'dugout';
     if (moves) items.push({ a: sells ? 48 : 90, pill: 'Move squad', icon: 'move', free: true, info: '<b>Move squad.</b> Then tap the road inside the circle. The soldiers hold that spot.', r: rallyReach(t), act: () => { const o = ui.sel; close(); ui.rally = o; tip('Tap the road inside the circle. Tap anywhere else to cancel.', 1e9); } });
     if (sells) items.push({ a: moves ? 132 : 90, pill: 'Sell', icon: 'sell', free: true, gain: refund(t), info: `<b>Sell</b> for ${refund(t)} gold.`, act: () => { act('s', t.pad); close(); } });
@@ -103,11 +106,11 @@ function ring(force) {
   const hoop = document.createElement('i'); hoop.className = 'hoop'; Object.assign(hoop.style, { width: R * 2 + 'px', height: R * 2 + 'px' }); el.append(hoop);
   items.forEach((it, i) => {
     const b = document.createElement('button'), a = it.a * Math.PI / 180; b.style.left = Math.cos(a) * R + 'px'; b.style.top = Math.sin(a) * R + 'px';
-    const cv = document.createElement('canvas'), d = it.kind ? [it.kind, 1, 0] : it.draw; b.className = 'k' + (d ? '' : ' ic') + (it.cost === null ? ' max' : ''); cv.width = cv.height = 140; b.append(cv);
+    const cv = document.createElement('canvas'), d = it.kind ? [it.kind, 1, 0] : it.draw; b.className = 'k' + (d ? '' : ' ic') + (it.lock ? ' lock' : it.cost === null ? ' max' : ''); cv.width = cv.height = 140; b.append(cv);
     if (d) { const s = towerPic(d); fitPic(cv, s, 1); } else icon(cv, it.icon);
-    const price = it.gain ? '+' + it.gain : it.free ? '' : it.cost == null ? 'Complete' : it.cost, lb = document.createElement('span'); lb.className = 'lb'; lb.textContent = it.pill;
+    const price = it.lock ? 'Battle ' + it.lock : it.gain ? '+' + it.gain : it.free ? '' : it.cost == null ? 'Complete' : it.cost, lb = document.createElement('span'); lb.className = 'lb'; lb.textContent = it.pill;
     if (price !== '') { const p = document.createElement('b'); p.textContent = price; lb.append(p); } if (it.rank != null) { const p = document.createElement('s'); for (let j = 0; j < 3; j++) { const o = document.createElement('i'); if (j < it.rank) o.className = 'f'; p.append(o); } lb.append(p); } b.append(lb);
-    b.setAttribute('aria-label', it.gain ? `Sell, get ${it.gain} gold` : it.free ? it.pill : `${it.pill}, ${it.cost == null ? 'complete' : it.cost + ' gold'}`);
+    b.setAttribute('aria-label', it.lock ? `${it.pill}, comes in battle ${it.lock}` : it.gain ? `Sell, get ${it.gain} gold` : it.free ? it.pill : `${it.pill}, ${it.cost == null ? 'complete' : it.cost + ' gold'}`);
     b.onpointerenter = e => { if (e.pointerType === 'mouse') show(i); }; b.onpointerleave = e => { if (e.pointerType === 'mouse') show(-1); }; b.onfocus = () => { if (!touch) show(i); };
     b.onclick = e => { if (touch && armed !== i) { armed = i; show(i); return; } choose(i); }; it.b = b; el.append(b);
   });
@@ -126,9 +129,9 @@ function reachText(st) { // says in words what the map highlights
   if (!st) return ''; const b = boosts(g, ui.sel ? ui.sel.pad : ui.pad, st), n = b.towers.filter(o => b.buff > o.other + .001).length, k = b.pads.length, had = b.towers.length - n;
   return ` <span class="reach">Boosts ${n} ${n === 1 ? 'tower' : 'towers'} by ${pc(b.buff)}${had ? `, ${had} already ${had === 1 ? 'has' : 'have'} as much` : ''}. ${k} free ${k === 1 ? 'place' : 'places'} in reach.</span>`;
 }
-function show(i) { const it = items[i]; ui.boost = it && it.boost || (ui.sel && ui.sel.kind === 'command' ? statOf(ui.sel) : null); $('ring').classList.toggle('see', !!(it && it.r)); $('plate').classList.toggle('card', !!(spot && spot.big)); items.forEach((o, j) => o.b.classList.toggle('me', j === i)); $('plate').innerHTML = spot && spot.big ? (it ? it.card ? it.card() : `<p>${it.info}</p>` : items.card || '') + (it && it.cost > g.gold ? `<p class="no">You need ${it.cost - Math.floor(g.gold)} more gold.</p>` : '') + (reachText(it ? it.boost : ui.boost) && `<p>${reachText(it ? it.boost : ui.boost)}</p>`) + (touch && armed === i ? '<p><b>Tap again to confirm.</b></p>' : '') : (it ? it.info + reachText(it.boost) + (touch && armed === i ? ' <b>Tap again to confirm.</b>' : '') : (items.base || '') + reachText(ui.boost)) || ''; ui.r = it && it.r || 0; items.forEach((o, j) => o.b.classList.toggle('on', touch && armed === j)); }
+function show(i) { const it = items[i]; ui.boost = it && it.boost || (ui.sel && ui.sel.kind === 'command' ? statOf(ui.sel) : null); $('ring').classList.toggle('see', !!(it && it.r)); $('plate').classList.toggle('card', !!(spot && spot.big)); items.forEach((o, j) => o.b.classList.toggle('me', j === i)); $('plate').innerHTML = spot && spot.big ? (it ? it.card ? it.card() : `<p>${it.info}</p>` : items.card || '') + (it && !it.lock && it.cost > g.gold ? `<p class="no">You need ${it.cost - Math.floor(g.gold)} more gold.</p>` : '') + (reachText(it ? it.boost : ui.boost) && `<p>${reachText(it ? it.boost : ui.boost)}</p>`) + (touch && armed === i ? '<p><b>Tap again to confirm.</b></p>' : '') : (it ? it.info + reachText(it.boost) + (touch && armed === i ? ' <b>Tap again to confirm.</b>' : '') : (items.base || '') + reachText(ui.boost)) || ''; ui.r = it && it.r || 0; items.forEach((o, j) => o.b.classList.toggle('on', touch && armed === j)); }
 function choose(i) { const it = items[i]; if (!it || it.no) return; it.act(); ring(); }
-function afford() { for (const it of items) { const no = !it.free && (it.cost == null || g.gold < it.cost); if (it.b && it.no !== no) { it.no = no; it.b.setAttribute('aria-disabled', no); } } if (!spot) $('notes').style.visibility = ''; }
+function afford() { for (const it of items) { const no = !!it.lock || !it.free && (it.cost == null || g.gold < it.cost); if (it.b && it.no !== no) { it.no = no; it.b.setAttribute('aria-disabled', no); } } if (!spot) $('notes').style.visibility = ''; }
 // Pictures of towers and enemies, trimmed to their edges so that any shape fits any frame.
 const pics = new Map();
 function trim(key, draw) {
@@ -227,11 +230,11 @@ addEventListener('resize', () => { if (!$('foeS').hidden) foeGuide(true); });
 let chap = null, chartKey = '', thumbs = [], picT = 0; const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'], chapOf = i => MAPS[i].chapter ?? 0, noOf = i => MAPS[i].no ?? i + 1;
 const bestOf = (m, mode, diff, co) => bests[[m.id, mode, diff, ...(co ? ['co'] : [])].join('.')] || {};
 const medalsOn = m => Math.max(...Object.keys(DIFFS).flatMap(d => [bestOf(m, 'campaign', d).medals || 0, bestOf(m, 'campaign', d, true).medals || 0]));
-const reach = () => { let n = -1; MAPS.forEach((m, i) => { if (medalsOn(m)) n = i; }); return n + 3; }, isOpen = i => !!room || !!crew || !MODES[pick.mode].campaign || i <= reach(); // three maps past the furthest one won
+const reach = () => { let n = -1; MAPS.forEach((m, i) => { if (medalsOn(m)) n = i; }); return n + 3; }, isOpen = i => !!room || !!crew || tester() || !MODES[pick.mode].campaign || i <= reach(); // three maps past the furthest one won
 const disc = n => [0, 1, 2].map(i => `<svg aria-hidden="true"><use href="#m${i < n ? 1 : 0}"/></svg>`).join('');
 const canPick = () => !room || (room.isHost && room.phase === 'lobby' && room.status === 'in');
 function chart() {
-  if (chap == null || chap >= CHAPTERS.length) chap = chapOf(pick.map); const box = $('chart'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const camp = MODES[pick.mode].campaign, open = reach(), key = [chap, w, h, pick.mode, pick.diff, !!pick.co, !!room || !!crew, open].join();
+  if (chap == null || chap >= CHAPTERS.length) chap = chapOf(pick.map); const box = $('chart'), w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; const camp = MODES[pick.mode].campaign, open = tester() ? MAPS.length : reach(), key = [chap, w, h, pick.mode, pick.diff, !!pick.co, !!room || !!crew, open].join();
   $('oMap').querySelectorAll('.m').forEach(b => b.setAttribute('aria-pressed', +b.dataset.map === pick.map)); $('oMap').classList.toggle('look', !canPick()); const C = CHAPTERS[chap]; $('chSub').textContent = room ? `Chosen: ${noOf(pick.map)}. ${MAPS[pick.map].name}` : C.sub; if (key === chartKey) return; chartKey = key;
   const ids = MAPS.map((_, i) => i).filter(i => chapOf(i) === chap), small = w < 620 || h < 330, pad = small ? 14 : 30, aw = w - pad * 2;
   $('chName').textContent = `${ROMAN[chap]}. ${C.name}`; const band = $('plateT').offsetTop + $('plateT').offsetHeight + (small ? 4 : 14), ah = h - band - (small ? 14 : 26); $('chPrev').disabled = !chap; $('chNext').disabled = chap === CHAPTERS.length - 1;
@@ -262,6 +265,7 @@ function brief() {
   const i = pick.map, m = MAPS[i], M2 = MODES[pick.mode], goal = goalOf(pick), b = bestOf(m, pick.mode, pick.diff, pick.co), ok = isOpen(i), hard = m.stars || 1, no = noOf(i);
   $('mapNo').textContent = `Battle ${no} of ${MAPS.length}`; $('mapHard').innerHTML = `Difficulty ${hard} of 8`; $('mapName').textContent = m.name; $('mapNote').textContent = m.note.replace(/\.?$/, '.');
   $('mapGoal').textContent = !ok ? `Not open yet. Win battle ${Math.max(1, no - 3)} or a later one first.` : M2.campaign ? `Hold out for ${goal} waves. Keep 9 lives for three medals, 5 for two.` : M2.hint;
+  { const l = ok && M2.campaign && !tester() ? issueOf(no) : [], e = $('mapNew'); e.hidden = !l.length; e.innerHTML = l.length ? `<b>New here</b> ${l.map(n => n.name).join(', ')}` : ''; }
   $('mapBest').innerHTML = `<div><dt>Best wave</dt><dd>${b.wave ? goal ? `${Math.min(b.wave, goal)} of ${goal}` : b.wave : 'None yet'}</dd></div>` + (M2.campaign ? `<div><dt>Medals</dt><dd aria-label="${b.medals || 0} of 3">${disc(b.medals || 0)}</dd></div>` : b.time != null ? `<div><dt>Best time</dt><dd>${mmss(b.time)}</dd></div>` : '');
   $('fMode').lastChild.textContent = M2.name; $('fDiff').lastChild.textContent = DIFFS[pick.diff].name; $('fMode').title = M2.hint; const cv = $('mapPic'); if (cv.offsetParent && cv.dataset.at !== String(i)) { cv.dataset.at = i; mini(cv, i, 240); clearTimeout(picT); picT = setTimeout(() => { if (cv.dataset.at === String(i)) mini(cv, i, 400); }, 120); }
 }
@@ -287,10 +291,12 @@ new ResizeObserver(() => { if (!$('setup').hidden) { menu(null); chart(); brief(
 const samePick = q => pick.map === q.map && pick.mode === q.mode && pick.diff === q.diff && !!pick.co === !!q.co;
 for (const id of ['setup', 'menu']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.gfx) { Scene.choose(d.gfx); return menu(null); } if (d.way) { menu(null); return d.way === 'here' ? setCrew(true) : online(); } if (d.map) { if (!canPick()) return; pick.map = +d.map; } else if (d.mode) pick.mode = d.mode; else if (d.diff) pick.diff = d.diff; else if (d.co) pick.co = d.co === '1'; else return; menu(null); if (room) room.choose(pick); keep(); $('setP').hidden = true; sheet(); });
 $('setX').onclick = () => { shutAll(); if (turns && !turns.done && !turns.live) hand(); }; $('bNew').onclick = () => setup(); $('setGo').onclick = () => room ? roomGo() : crew ? beginTurns() : begin();
+// what this battle adds to the campaign
+const newsNow = () => MODES[g.mode].campaign && !g.free ? issueOf(noOf(g.map)) : [], saysNew = l => l.map(n => `${n.name}: ${n.text.charAt(0).toLowerCase() + n.text.slice(1).replace(/\.$/, '')}`).join('. '), hello = () => { const l = newsNow(); return l.length ? `New in this battle. ${saysNew(l)}. ${g.map ? '' : HELLO}`.trim() : HELLO; };
 function begin() {
   turns = null; saveTurns(); tools();
-  const same = samePick(g) && ended(g); keep(); g = newGame(pick.map, pick.mode, pick.diff);
-  if (same) me.runs++; else { me = { best: 0, time: null, runs: 1 }; seen = new Set(); resetBots(); } setWatch(null); close(); camHome(true); intelKey = ''; shutAll(); paused && $('bPause').click(); $('app').classList.toggle('alone', alone()); tip(near1() ? HELLO : HELLO + ' Drag to look around, ' + (matchMedia('(pointer: coarse)').matches ? 'pinch' : 'scroll') + ' to zoom.', 6);
+  const same = samePick(g) && ended(g); keep(); g = newGame(pick.map, pick.mode, pick.diff); g.free = tester();
+  if (same) me.runs++; else { me = { best: 0, time: null, runs: 1 }; seen = new Set(); resetBots(); } setWatch(null); close(); camHome(true); intelKey = ''; shutAll(); paused && $('bPause').click(); $('app').classList.toggle('alone', alone()); tip(near1() ? hello() : hello() + ' Drag to look around, ' + (matchMedia('(pointer: coarse)').matches ? 'pinch' : 'scroll') + ' to zoom.', newsNow().length ? 10 : 6);
 }
 // ---------- taking turns on one device: everybody has their own map and gold, and plays the same wave one after another ----------
 const crewNames = () => crew.map((n, i) => Net.cleanName(n) || (i < 2 ? `Player ${i + 1}` : '')).filter(Boolean);
@@ -349,7 +355,7 @@ function finish() {
   const next = camp && g.won && g.map + 1 < MAPS.length ? g.map + 1 : null, onward = () => { pick.map = next; begin(); }, host = room && room.isHost && g.co, stat = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`, place = rows[0].querySelector('.pos').textContent;
   $('setup').hidden = true; $('end').hidden = false; $('end').classList.toggle('lost', !g.won); $('endE').textContent = `${MAPS[g.map].name}, ${MODES[g.mode].name.toLowerCase()}, ${DIFFS[g.diff].name.toLowerCase()}`; $('endT').textContent = g.won ? 'Victory' : 'Headquarters fell';
   $('endR').hidden = true; $('end').classList.remove('turns'); $('endM').hidden = !(camp && g.won); $('endM').innerHTML = ''; for (let i = 0; i < 3; i++) { const cv = document.createElement('canvas'); cv.width = cv.height = 208; $('endM').append(cv); icon(cv, i < n ? 'medal' : 'nomedal'); } $('endM').setAttribute('aria-label', `${n} of 3 medals`);
-  $('endP').textContent = [g.won ? camp ? n === 3 ? 'The line held and hardly anything got through.' : `The line held. Keep ${n === 2 ? 9 : 5} lives for ${n === 2 ? 'the third medal' : 'another medal'}.` : `All ${goal} waves cleared.` : goal ? `You held ${Math.max(0, g.wave - 1)} of ${goal} waves.` : `Fallen on wave ${g.wave}.`, g.co ? g.won ? 'Your team did it.' : 'Your team went down together.' : alone() ? '' : `You are ${place} in this race.`, !g.won && was && g.wave > was ? 'That is a new personal best here.' : '', g.co ? 'Anyone can restart for the whole team.' : room ? 'Your best result still counts if you go again.' : ''].filter(Boolean).join(' ');
+  $('endP').textContent = [g.won ? camp ? n === 3 ? 'The line held and hardly anything got through.' : `The line held. Keep ${n === 2 ? 9 : 5} lives for ${n === 2 ? 'the third medal' : 'another medal'}.` : `All ${goal} waves cleared.` : goal ? `You held ${Math.max(0, g.wave - 1)} of ${goal} waves.` : `Fallen on wave ${g.wave}.`, next != null && !g.free && issueOf(noOf(next)).length ? `The next battle brings: ${issueOf(noOf(next)).map(n => n.name).join(', ')}.` : '', g.co ? g.won ? 'Your team did it.' : 'Your team went down together.' : alone() ? '' : `You are ${place} in this race.`, !g.won && was && g.wave > was ? 'That is a new personal best here.' : '', g.co ? 'Anyone can restart for the whole team.' : room ? 'Your best result still counts if you go again.' : ''].filter(Boolean).join(' ');
   $('endS').innerHTML = (g.won ? stat('Lives kept', `${g.lives} of ${g.max}`) + stat('Time', mmss(clockOf(g))) + (g.mode === 'speed' ? stat('Best time', mmss(r.time)) : '') : stat('Wave', goal ? `${g.wave} of ${goal}` : g.wave) + stat('Best wave', r.wave)) + stat('Enemies stopped', g.kills);
   const say = (id, text) => { $(id).hidden = !text; if (text) $(id).textContent = text; };
   if (room) { endDo = { go: again, again: () => shutAll(), map: setup }; say('endGo', 'Go again'); say('endAgain', g.co ? '' : 'Watch the race'); say('endMap', 'Room'); if (host && next != null) { endDo = { go: () => { room.toLobby(); pick.map = next; room.choose(pick); chap = null; sheet(); }, again, map: setup }; say('endGo', 'Next battle'); say('endAgain', 'Play again'); } }
@@ -360,10 +366,11 @@ function finish() {
 
 // ---------- who is playing: accounts.js keeps the results ----------
 const tally = b => { const l = MAPS.map(m => Math.max(0, ...Object.keys(DIFFS).map(d => (b[[m.id, 'campaign', d].join('.')] || {}).medals || 0))); return { won: l.filter(n => n).length, medals: l.reduce((a, n) => a + n, 0) }; };
-function whoTag() { const b = $('bWho'), n = Accounts.who; b.textContent = n || 'Guest'; b.classList.toggle('local', !!n && Accounts.state === 'local'); b.title = !n ? 'Choose a player' : { saved: 'Your progress is saved online', local: 'Your progress is on this device only for now', wait: 'Saving your progress' }[Accounts.state]; b.disabled = !!room || !!crew || !!(turns && !turns.done); }
+function whoTag() { const b = $('bWho'), n = Accounts.who; b.textContent = n || 'Guest'; b.classList.toggle('local', !!n && n !== Accounts.TEST && Accounts.state === 'local'); b.title = !n ? 'Choose a player' : n === Accounts.TEST ? 'Test player: everything is unlocked' : { saved: 'Your progress is saved online', local: 'Your progress is on this device only for now', wait: 'Saving your progress' }[Accounts.state]; b.disabled = !!room || !!crew || !!(turns && !turns.done); }
 function whoCards() {
   const old = tally(Accounts.of('')), first = old.won && !Accounts.who; $('whoP').textContent = first ? `This device already has ${old.won} ${old.won > 1 ? 'battles' : 'battle'} won. The player you pick now keeps them.` : 'Pick your name on any device and your progress comes with you.';
   $('whos').innerHTML = Accounts.NAMES.map(n => { const t = tally(Accounts.of(n)); return `<button data-who="${n}" aria-pressed="${n === Accounts.who}"><b>${n}</b><span>${t.won ? `${t.won} of ${MAPS.length} battles won` : 'No battles won yet'}</span><span class="md"><canvas width="60" height="60" aria-hidden="true"></canvas>${t.medals}</span></button>`; }).join('');
+  $('whoMax').setAttribute('aria-pressed', Accounts.who === Accounts.TEST);
   $('whos').querySelectorAll('canvas').forEach(cv => icon(cv, 'medal')); $('whoGuest').textContent = Accounts.who == null ? 'Play as guest' : Accounts.who ? 'Switch to guest' : 'Stay guest';
 }
 function whoOpen() { menu(null); $('whoS').hidden = false; whoCards(); ($('whos').querySelector('[aria-pressed=true]') || $('whos').firstElementChild).focus({ preventScroll: true }); Accounts.peek().then(ok => { if (ok && !$('whoS').hidden) { const f = document.activeElement && document.activeElement.dataset.who; whoCards(); if (f) $('whos').querySelector(`[data-who=${f}]`).focus({ preventScroll: true }); } }); }
@@ -372,7 +379,7 @@ function whoPick(n) {
   if (n) { store.set('pf-name', n); if (room) { room.setName(n); $('roomName').value = n; } }
   if (was != null && was !== Accounts.who && !room && !turns && g.wave) { recall(); fresh(); resetBots(); } chap = null; whoTag(); sheet(); // a battle belongs to whoever began it
 }
-$('bWho').onclick = whoOpen; $('whos').onclick = e => { const b = e.target.closest('button'); if (b) whoPick(b.dataset.who); }; $('whoGuest').onclick = () => whoPick('');
+$('bWho').onclick = whoOpen; $('whos').onclick = e => { const b = e.target.closest('button'); if (b) whoPick(b.dataset.who); }; $('whoGuest').onclick = () => whoPick(''); $('whoMax').onclick = () => whoPick(Accounts.TEST);
 $('whoS').onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape' && Accounts.who != null) { $('whoS').hidden = true; $('bWho').focus(); } };
 Accounts.watch(news => { bests = Accounts.bests(); whoTag(); if (news && !crew) sheet(); }); Accounts.sync();
 
@@ -390,7 +397,7 @@ function leaveRoom() {
   if (room) room.leave(); room = myRace = saved = team = null; friends.clear(); ses.set(null); try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u); } catch {}
   recall(); pick.co = false; chap = null; fresh(); setWatch(null); resetBots(); tools(); setup();
 }
-function fresh(keep) { g = newGame(pick.map, pick.mode, pick.diff); g.co = !!pick.co; if (!keep) { me = { best: 0, time: null, runs: 1 }; seen = new Set(); } intelKey = ''; worth0 = 0; }
+function fresh(keep) { g = newGame(pick.map, pick.mode, pick.diff); g.free = tester(); g.co = !!pick.co; if (!keep) { me = { best: 0, time: null, runs: 1 }; seen = new Set(); } intelKey = ''; worth0 = 0; }
 function onRoom() {
   if (room.status === 'in' && room.phase === 'race') {
     if (room.race !== myRace) {
@@ -478,13 +485,14 @@ addEventListener('pagehide', () => { if (room) { remember(); room.hide(); } }); 
 
 // ---------- practice bots: they play the same game with the same rules ----------
 const bots = ['Archie', 'Mabel', 'Stan'].map((name, i) => ({ name, plan: PLANS[i], i }));
-function resetBots() { for (const b of bots) Object.assign(b, { g: newGame(pick.map, pick.mode, pick.diff), best: 0, time: null, runs: 1, wait: 0, news: 'Digging in', think: 0, acc: 0 }); }
+const tester = () => Accounts.who === Accounts.TEST && !room && !crew && !turns; // Max plays alone with everything unlocked. With friends everybody gets the same
+function resetBots() { for (const b of bots) Object.assign(b, { g: Object.assign(newGame(pick.map, pick.mode, pick.diff), { free: tester() }), best: 0, time: null, runs: 1, wait: 0, news: 'Digging in', think: 0, acc: 0 }); }
 resetBots();
 const newsOf = l => l[2] || `Lost ${l[0]} ${l[0] > 1 ? 'lives' : 'life'} to ${/^[aeiou]/i.test(FOES[l[1]].name) ? 'an' : 'a'} ${FOES[l[1]].name.toLowerCase()}`;
 function stepBots(dt) {
   if (turns || alone() || (!g.wave && !bots[0].g.wave)) return;
   for (const b of bots) {
-    if (ended(b.g)) { if (b.g.over && (b.wait -= dt) <= 0) { b.g = newGame(b.g.map, b.g.mode, b.g.diff); b.runs++; b.news = 'Starting over'; b.warm = 3; if (watch === b) close(); } continue; }
+    if (ended(b.g)) { if (b.g.over && (b.wait -= dt) <= 0) { b.g = Object.assign(newGame(b.g.map, b.g.mode, b.g.diff), { free: b.g.free }); b.runs++; b.news = 'Starting over'; b.warm = 3; if (watch === b) close(); } continue; }
     b.warm = (b.warm ?? 1 + b.i * 1.5) - dt; b.acc += dt; while (b.acc >= 1 / 30) { step(b.g, 1 / 30); b.acc -= 1 / 30; }
     if ((b.think -= dt) <= 0) { b.think = .6; autoPlay(b.g, b.plan); if (!b.g.wave && b.warm <= 0) callWave(b.g); }
     if (b.g.log.length) { const l = b.g.log.pop(); b.news = newsOf(l); b.g.log.length = 0; b.newsT = 6; } else if ((b.newsT -= dt) <= 0) b.news = b.g.lives > b.g.max * .6 ? 'Holding the line' : b.g.lives > b.g.max * .3 ? 'Taking losses' : 'About to fall';
@@ -589,7 +597,7 @@ function frame(now) {
 // ---------- keep the run when the page is updated ----------
 const hot = window.claude && window.claude.hot;
 const homeOf = d => MAPS.findIndex(m => m.id === (d.id || FIRST8[d.map]));
-function loadRun(d) { d.map = homeOf(d); g = newGame(d.map, d.mode, d.diff); Object.assign(g, { wave: d.wave, gold: d.gold, lives: d.lives, kills: d.kills, time: d.time, t0: d.t0 }); if (d.wave) g.next = 10; d.towers.filter(t => MAPS[d.map].pads[t[0]]).forEach(t => { const [pad, kind, lv, br, spent, abs, post] = t, o = addTower(g, pad, kind, lv, br, spent, abs); if (post) rally(g, o, ...post); }); g.ev.length = 0; }
+function loadRun(d) { d.map = homeOf(d); g = newGame(d.map, d.mode, d.diff); Object.assign(g, { free: tester(), wave: d.wave, gold: d.gold, lives: d.lives, kills: d.kills, time: d.time, t0: d.t0 }); if (d.wave) g.next = 10; d.towers.filter(t => MAPS[d.map].pads[t[0]]).forEach(t => { const [pad, kind, lv, br, spent, abs, post] = t, o = addTower(g, pad, kind, lv, br, spent, abs); if (post) rally(g, o, ...post); }); g.ev.length = 0; }
 const packRun = () => ({ v: 5, id: MAPS[g.map].id, mode: g.mode, diff: g.diff, wave: Math.max(0, g.wave - (g.queue.length || g.foes.length ? 1 : 0)), gold: g.gold, lives: g.lives, kills: g.kills, time: g.time, t0: g.t0, me, towers: g.towers.map(t => [t.pad, t.kind, t.lv, t.br, t.spent, t.ab, ...(t.post && Number.isFinite(t.post.x) ? [[t.post.x, t.post.y]] : [])]) });
 function boot(d) {
   const code = Net.cleanCode(new URLSearchParams(location.search).get('room')), inRoom = code && Net.kind;

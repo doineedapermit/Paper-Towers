@@ -24,7 +24,11 @@ Battles are drawn in 3D where the browser and the device can do it. The files in
 
 ## Players
 
-Ivan, Alex and Nikolai each have their own progress, which follows them to any device. `accounts.js` keeps results on the device and merges them with Supabase, always keeping the better result. The table is made once by running `accounts.sql` in the Supabase SQL Editor. There are no passwords: anyone with the link can pick a name.
+Ivan, Alex and Nikolai each have their own progress, which follows them to any device. `accounts.js` keeps results on the device and merges them with Supabase, always keeping the better result. The table is made once by running `accounts.sql` in the Supabase SQL Editor. There are no passwords: anyone with the link can pick a name. Max is for testing: alone, he has every battle, tower and upgrade, and his results stay on the device.
+
+## What the campaign unlocks
+
+Each campaign battle sets what can be built, for everybody and also in co-op: battles 1 to 8 bring one new tower each, battle 5 brings level 3, battles 10 to 17 the final forms of one tower at a time, and battles 19 and 27 the second and third ability rank. The list is at `ISSUE` in `sim.js`. All other modes have everything from the start.
 
 ## Online play
 

@@ -155,16 +155,28 @@ const groundOf = (g, pad) => GROUND[M(g).ground[pad]];
 const costOf = (g, pad, kind) => Math.round(TOWERS[kind].cost * groundOf(g, pad).cost / 5) * 5;
 const ended = g => g.over || g.won;
 const earn = (g, n) => g.mode === 'chest' ? 0 : (g.gold += n, n);
-function build(g, pad, kind) { if (ended(g) || !TOWERS[kind] || !M(g).pads[pad] || towerAt(g, pad) || padShut(g, pad)) return null; const c = costOf(g, pad, kind); if (g.gold < c) return null; g.gold -= c; g.ev.push('build'); return addTower(g, pad, kind, 1, 0, c, {}); }
+// ---------- what the campaign has handed out by each battle. Every other mode, and the test player, has everything (g.free) ----------
+// Battles 1 to 8 bring one new tower each. Level 3 comes in battle 5. In chapter II the towers get their final forms one by one, and chapters III and IV raise the abilities.
+const ISSUE = ['mg', 'gun', 'sniper', 'dugout', 'flame', 'flak', 'wire', 'command'], LV3 = 5, FORMS = 10, RANK2 = 19, RANK3 = 27;
+const battleOf = g => MODES[g.mode].campaign && !g.free ? M(g).no ?? g.map + 1 : 99;
+const towerFrom = kind => ISSUE.indexOf(kind) + 1, formFrom = kind => FORMS + ISSUE.indexOf(kind);
+const hasTower = (g, kind) => battleOf(g) >= towerFrom(kind);
+const levelFrom = (kind, lv) => lv < 3 ? 1 : lv === 3 ? LV3 : formFrom(kind), rankFrom = r => r < 2 ? 1 : r === 2 ? RANK2 : RANK3; // the battle that brings this level or ability rank
+const maxLevel = (g, kind) => { const b = battleOf(g); return b >= formFrom(kind) ? 4 : b >= LV3 ? 3 : 2; }, maxRank = g => { const b = battleOf(g); return b >= RANK3 ? 3 : b >= RANK2 ? 2 : 1; };
+function issueOf(no) { // what a battle adds, in words
+  const out = [], n = k => TOWERS[k].name; if (no >= 1 && no <= ISSUE.length) out.push({ kind: ISSUE[no - 1], lv: 1, name: n(ISSUE[no - 1]), text: TOWERS[ISSUE[no - 1]].hint }); if (no === LV3) out.push({ name: 'Level 3', text: 'Every tower can go one level higher' });
+  const f = ISSUE[no - FORMS]; if (f) out.push({ kind: f, lv: 4, name: TOWERS[f].br.map(b => b.name).join(' and '), text: `The two final forms of the ${n(f).toLowerCase()}` }); if (no === RANK2) out.push({ name: 'Ability rank 2', text: 'Final forms can train their abilities further' }); if (no === RANK3) out.push({ name: 'Ability rank 3', text: 'Everything is unlocked now' }); return out;
+}
+function build(g, pad, kind) { if (ended(g) || !TOWERS[kind] || !hasTower(g, kind) || !M(g).pads[pad] || towerAt(g, pad) || padShut(g, pad)) return null; const c = costOf(g, pad, kind); if (g.gold < c) return null; g.gold -= c; g.ev.push('build'); return addTower(g, pad, kind, 1, 0, c, {}); }
 function addTower(g, pad, kind, lv, br, spent, abs) {
   const [x, y] = M(g).pads[pad], t = { id: g.uid++, pad, kind, lv, br, spent, ab: { ...abs }, x, y, cool: 0, aux: 6, shots: 0, aim: Math.PI, kick: 0, born: g.time, buff: 0, stun: 0, out: false, shellT: 8 };
   if (kind === 'dugout') { t.wide = groundOf(g, pad).range; t.post = postFor(g, t); } g.towers.push(t); retune(g); g.units.forEach(u => { if (u.tower === t) u.hp = u.max; }); return t;
 }
 const upgradeCost = (t, br = 0) => t.lv >= 4 ? null : t.lv < 3 ? TOWERS[t.kind].lv[t.lv].up : TOWERS[t.kind].br[br]?.up;
 function pay(g, t, c) { if (ended(g) || c == null || !g.towers.includes(t) || g.gold < c) return false; g.gold -= c; t.spent += c; t.born = g.time; g.ev.push('up'); return true; }
-function upgrade(g, t, br = 0) { if (!pay(g, t, upgradeCost(t, br))) return false; t.lv++; t.br = br; retune(g); g.units.forEach(u => { if (u.tower === t) u.hp = u.max; }); return true; }
+function upgrade(g, t, br = 0) { if (t.lv >= maxLevel(g, t.kind) || !pay(g, t, upgradeCost(t, br))) return false; t.lv++; t.br = br; retune(g); g.units.forEach(u => { if (u.tower === t) u.hp = u.max; }); return true; }
 const abilityCost = (t, i) => { const a = t.lv === 4 && statOf(t).ab[i]; return a ? a.cost[t.ab[a.k] || 0] : null; };
-function buyAbility(g, t, i) { if (!pay(g, t, abilityCost(t, i) ?? null)) return false; const k = statOf(t).ab[i].k; t.ab[k] = (t.ab[k] || 0) + 1; retune(g); return true; }
+function buyAbility(g, t, i) { if (t.lv === 4 && statOf(t).ab[i] && (t.ab[statOf(t).ab[i].k] || 0) >= maxRank(g) || !pay(g, t, abilityCost(t, i) ?? null)) return false; const k = statOf(t).ab[i].k; t.ab[k] = (t.ab[k] || 0) + 1; retune(g); return true; }
 const refund = t => Math.floor(t.spent * .7);
 function sell(g, t) { if (ended(g) || !g.towers.includes(t)) return; g.gold += refund(t); g.towers = g.towers.filter(o => o !== t); g.units = g.units.filter(u => u.tower !== t); g.foes.forEach(f => f.held = null); retune(g); g.ev.push('sell'); }
 const postReach = (g, pad, st) => st.range * groundOf(g, pad).range * (g.storm ? .8 : 1);
@@ -351,8 +363,8 @@ function autoPlay(g, plan) {
   if (ended(g)) return; if (g.mode === 'speed' && g.wave && g.lives > 6 && g.foes.length < 4) callWave(g); const m = M(g);
   const c = g.crate; if (c && g.cd.help === 0) cast(g, 'help', c.x, c.y);
   const b = trickOf(g); if (b && !b.done && !b.left && g.gold >= b.cost && (b.k === 'mines' ? !g.mines.some(x => x) : b.k === 'relic' ? g.towers.length > 6 : g.foes.filter(f => f.road.spans && f.road.spans.some(z => f.d > z[0] && f.d < z[1])).length > 4)) cast(g, 'blow');
-  if (g.towers.length < Math.min(m.pads.length, crewCap(g), 3 + g.wave * plan.grow)) { const k = plan.kinds[g.towers.length % plan.kinds.length], pad = m.rank.find(i => !towerAt(g, i) && !padShut(g, i)); if (pad != null && g.gold >= costOf(g, pad, k)) build(g, pad, k); }
-  else { const t = g.towers.filter(t => t.lv < 4).sort((a, b) => a.lv - b.lv || a.id - b.id)[0]; if (t) upgrade(g, t, t.pad % 2); else for (const o of g.towers) for (const i of [0, 1]) if (abilityCost(o, i) && buyAbility(g, o, i)) return; }
+  if (g.towers.length < Math.min(m.pads.length, crewCap(g), 3 + g.wave * plan.grow)) { const kinds = plan.kinds.filter(k => hasTower(g, k)), k = kinds.length ? kinds[g.towers.length % kinds.length] : 'mg', pad = m.rank.find(i => !towerAt(g, i) && !padShut(g, i)); if (pad != null && g.gold >= costOf(g, pad, k)) build(g, pad, k); }
+  else { const t = g.towers.filter(t => t.lv < maxLevel(g, t.kind)).sort((a, b) => a.lv - b.lv || a.id - b.id)[0]; if (t) upgrade(g, t, t.pad % 2); else for (const o of g.towers) for (const i of [0, 1]) if (abilityCost(o, i) && buyAbility(g, o, i)) return; }
   if (plan.spells && g.cd.rain === 0 && g.foes.length > 6) { const f = lead(g.foes.filter(f => canHit(f, 'ground') && f.d > 250)); if (f) cast(g, 'rain', f.x, f.y); }
 }
 const PLANS = [{ kinds: ['mg', 'gun', 'mg', 'flame', 'flak', 'sniper', 'command', 'gun', 'wire', 'mg', 'dugout', 'sniper'], grow: .7, spells: true }, { kinds: ['sniper', 'mg', 'flame', 'gun', 'sniper', 'flak', 'command', 'mg', 'wire', 'gun'], grow: .6, spells: true }, { kinds: ['dugout', 'mg', 'mg', 'gun', 'flak', 'dugout', 'flame', 'mg'], grow: 1, spells: false }];
