@@ -22,6 +22,10 @@ Battles are drawn in 3D where the browser and the device can do it. The files in
 
 `demo/` is a separate page that shows one staged battle.
 
+## Players
+
+Ivan, Alex and Nikolai each have their own progress, which follows them to any device. `accounts.js` keeps results on the device and merges them with Supabase, always keeping the better result. The table is made once by running `accounts.sql` in the Supabase SQL Editor. There are no passwords: anyone with the link can pick a name.
+
 ## Online play
 
 `config.js` holds the Supabase Project URL and publishable key. Both are safe to publish. Never put a secret key there. The game only uses Realtime broadcast, so the project needs no tables.

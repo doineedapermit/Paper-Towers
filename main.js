@@ -7,7 +7,7 @@ const board = $('board'), land = $('land'), ctx = board.getContext('2d'), stage 
 const FIRST8 = ['poppy', 'bridge', 'ridge', 'night', 'salient', 'gas', 'rail', 'noman'], pick = { map: 0, mode: 'campaign', diff: 'regular' };
 function recall() { const p = store.get('pf-pick') || {}, i = MAPS.findIndex(m => m.id === (p.id || FIRST8[p.map])); pick.map = Math.max(0, i); pick.mode = p.id && MODES[p.mode] ? p.mode : 'campaign'; pick.diff = DIFFS[p.diff] ? p.diff : 'regular'; }
 const keep = () => store.set('pf-pick', { id: MAPS[pick.map].id, mode: pick.mode, diff: pick.diff }); recall();
-let bests = store.get('pf-best') || {}, g = newGame(pick.map, pick.mode, pick.diff), me = { best: 0, time: null, runs: 1 }, paused = false, auto = store.get('pf-auto') !== false, sound = false, tipT = 0, seen = new Set();
+let bests = Accounts.bests(), g = newGame(pick.map, pick.mode, pick.diff), me = { best: 0, time: null, runs: 1 }, paused = false, auto = store.get('pf-auto') !== false, sound = false, tipT = 0, seen = new Set();
 const ui = { pad: null, sel: null, hover: null, spell: null, mouse: null, r: 0, rally: null, tags: true }; let watch = null;
 const ses = { get() { try { return JSON.parse(sessionStorage.getItem('pf-room')); } catch { return null; } }, set(v) { try { v ? sessionStorage.setItem('pf-room', JSON.stringify(v)) : sessionStorage.removeItem('pf-room'); } catch {} } };
 let crew = null, turns = null; // taking turns on one device. crew: the names while a match is being set up, turns: the match itself
@@ -279,7 +279,7 @@ addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closes
 const shutAll = () => { $('setup').hidden = $('end').hidden = true; menu(null); board.focus({ preventScroll: true }); };
 function setup() { setTimeout(() => Scene.warm(), 700); close(); drop(); $('end').hidden = true; if ($('setup').hidden) chap = null; $('setup').hidden = false; sheet(); }
 function sheet() { // the campaign screen, from the current state
-  if ($('setup').hidden) return; $('setup').classList.toggle('room', !!room || !!crew); $('setup').classList.toggle('solo', !room); $('lobby').hidden = !room; $('crew').hidden = !crew; $('setFriends').hidden = !!room || !!crew; $('oTeam').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!pick.co === (b.dataset.co === '1'))); brief(); if (room) lobby(); else {
+  if ($('setup').hidden) return; whoTag(); $('setup').classList.toggle('room', !!room || !!crew); $('setup').classList.toggle('solo', !room); $('lobby').hidden = !room; $('crew').hidden = !crew; $('setFriends').hidden = !!room || !!crew; $('oTeam').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!pick.co === (b.dataset.co === '1'))); brief(); if (room) lobby(); else {
     $('battle').hidden = $('choose').hidden = false; $('roomNew').hidden = $('roomLeave').hidden = $('setT').hidden = true; $('setX').textContent = 'Back to battle'; $('setX').hidden = turns ? turns.done : ended(g) || !g.wave; $('setGo').textContent = 'Begin battle'; $('setGo').disabled = !isOpen(pick.map); $('setGo').removeAttribute('aria-pressed'); $('crewX').hidden = !crew; if (crew) crewGo(); }
   chart();
 }
@@ -345,7 +345,7 @@ let endDo = {}; for (const [id, k] of [['endGo', 'go'], ['endAgain', 'again'], [
 function finish() {
   if (turns) return; // the turn itself ends in advance()
   close(); ui.spell = null; setWatch(null); me.best = Math.max(me.best, g.wave); if (g.won) me.time = Math.min(me.time ?? 1e9, clockOf(g)); const camp = !!MODES[g.mode].campaign, goal = goalOf(g), n = g.won && camp ? medals(g) : 0, r = bests[recKey()] || {}, was = r.wave || 0, had = r.medals || 0;
-  r.wave = Math.max(was, g.wave); if (g.won) r.time = Math.min(r.time ?? 1e9, clockOf(g)); if (n) r.medals = Math.max(had, n); bests[recKey()] = r; store.set('pf-best', bests); race();
+  r.wave = Math.max(was, g.wave); if (g.won) r.time = Math.min(r.time ?? 1e9, clockOf(g)); if (n) r.medals = Math.max(had, n); bests[recKey()] = r; Accounts.save(bests); race();
   const next = camp && g.won && g.map + 1 < MAPS.length ? g.map + 1 : null, onward = () => { pick.map = next; begin(); }, host = room && room.isHost && g.co, stat = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`, place = rows[0].querySelector('.pos').textContent;
   $('setup').hidden = true; $('end').hidden = false; $('end').classList.toggle('lost', !g.won); $('endE').textContent = `${MAPS[g.map].name}, ${MODES[g.mode].name.toLowerCase()}, ${DIFFS[g.diff].name.toLowerCase()}`; $('endT').textContent = g.won ? 'Victory' : 'Headquarters fell';
   $('endR').hidden = true; $('end').classList.remove('turns'); $('endM').hidden = !(camp && g.won); $('endM').innerHTML = ''; for (let i = 0; i < 3; i++) { const cv = document.createElement('canvas'); cv.width = cv.height = 208; $('endM').append(cv); icon(cv, i < n ? 'medal' : 'nomedal'); } $('endM').setAttribute('aria-label', `${n} of 3 medals`);
@@ -356,6 +356,25 @@ function finish() {
   else { endDo = { go: next != null ? onward : begin, again: begin, map: setup }; say('endGo', next != null ? 'Next battle' : g.won ? 'Play again' : 'Try again'); say('endAgain', next != null ? 'Play again' : ''); say('endMap', 'Campaign map'); }
   $('endGo').focus();
 }
+
+
+// ---------- who is playing: accounts.js keeps the results ----------
+const tally = b => { const l = MAPS.map(m => Math.max(0, ...Object.keys(DIFFS).map(d => (b[[m.id, 'campaign', d].join('.')] || {}).medals || 0))); return { won: l.filter(n => n).length, medals: l.reduce((a, n) => a + n, 0) }; };
+function whoTag() { const b = $('bWho'), n = Accounts.who; b.textContent = n || 'Guest'; b.classList.toggle('local', !!n && Accounts.state === 'local'); b.title = !n ? 'Choose a player' : { saved: 'Your progress is saved online', local: 'Your progress is on this device only for now', wait: 'Saving your progress' }[Accounts.state]; b.disabled = !!room || !!crew || !!(turns && !turns.done); }
+function whoCards() {
+  const old = tally(Accounts.of('')), first = old.won && !Accounts.who; $('whoP').textContent = first ? `This device already has ${old.won} ${old.won > 1 ? 'battles' : 'battle'} won. The player you pick now keeps them.` : 'Pick your name on any device and your progress comes with you.';
+  $('whos').innerHTML = Accounts.NAMES.map(n => { const t = tally(Accounts.of(n)); return `<button data-who="${n}" aria-pressed="${n === Accounts.who}"><b>${n}</b><span>${t.won ? `${t.won} of ${MAPS.length} battles won` : 'No battles won yet'}</span><span class="md"><canvas width="60" height="60" aria-hidden="true"></canvas>${t.medals}</span></button>`; }).join('');
+  $('whos').querySelectorAll('canvas').forEach(cv => icon(cv, 'medal')); $('whoGuest').textContent = Accounts.who == null ? 'Play as guest' : Accounts.who ? 'Switch to guest' : 'Stay guest';
+}
+function whoOpen() { menu(null); $('whoS').hidden = false; whoCards(); ($('whos').querySelector('[aria-pressed=true]') || $('whos').firstElementChild).focus({ preventScroll: true }); Accounts.peek().then(ok => { if (ok && !$('whoS').hidden) { const f = document.activeElement && document.activeElement.dataset.who; whoCards(); if (f) $('whos').querySelector(`[data-who=${f}]`).focus({ preventScroll: true }); } }); }
+function whoPick(n) {
+  const was = Accounts.who; $('whoS').hidden = true; Accounts.choose(n); bests = Accounts.bests();
+  if (n) { store.set('pf-name', n); if (room) { room.setName(n); $('roomName').value = n; } }
+  if (was != null && was !== Accounts.who && !room && !turns && g.wave) { recall(); fresh(); resetBots(); } chap = null; whoTag(); sheet(); // a battle belongs to whoever began it
+}
+$('bWho').onclick = whoOpen; $('whos').onclick = e => { const b = e.target.closest('button'); if (b) whoPick(b.dataset.who); }; $('whoGuest').onclick = () => whoPick('');
+$('whoS').onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape' && Accounts.who != null) { $('whoS').hidden = true; $('bWho').focus(); } };
+Accounts.watch(news => { bests = Accounts.bests(); whoTag(); if (news && !crew) sheet(); }); Accounts.sync();
 
 
 // ---------- rooms: net.js does the talking, this part shows it ----------
@@ -558,7 +577,7 @@ const eye = {}, box = [0, 0, 0, 0], NOUI = { pad: null, sel: null, hover: null, 
 function frame(now) {
   const dt = pass(now), left = room && myRace ? Math.ceil(room.countdown / 1000) : 0; $('count').hidden = !left; if (left) set('count', left);
   if (ui.sel && !g.towers.includes(ui.sel)) close(); if (tipT > 0 && (tipT -= dt) <= 0) $('tip').textContent = '';
-  if (ui.rally && !g.towers.includes(ui.rally)) drop(); const up = !$('setup').hidden, guide = !$('foeS').hidden; $('app').inert = board.inert = up || guide || !$('end').hidden; $('setup').inert = $('end').inert = guide;
+  if (ui.rally && !g.towers.includes(ui.rally)) drop(); const up = !$('setup').hidden, guide = !$('foeS').hidden || !$('whoS').hidden; $('app').inert = board.inert = up || guide || !$('end').hidden; $('setup').inert = $('end').inert = guide;
   glide(dt); if (!up) {
   const how = Scene.look(onMap()), real = now - drawn > 0 ? (now - drawn) / 1000 : 0; drawn = now; if (how !== 'wait') turnTo(how === 'deep'); look(how === 'wait'); const q = watch == null ? g : watch.g; if (watch && watch.friend) Net.moveView(q);
   if (how === 'deep') { const go = room || !(paused || guide || (!$('end').hidden && (endT += dt) > 5)); if ($('end').hidden) endT = 0; Object.assign(eye, { x: cam.x, y: cam.y, d: lens.f / cam.k, p: lens.p, cx: left0 + sw / 2, cy: top0 + sh / 2, sh }); Scene.over.box = box; box[0] = left0; box[1] = top0; box[2] = left0 + sw; box[3] = top0 + sh; Scene.draw(ctx, q, watch == null ? ui : NOUI, watch || team || g, eye, go ? Math.min(.1, real) : 0, real); }
@@ -575,7 +594,7 @@ const packRun = () => ({ v: 5, id: MAPS[g.map].id, mode: g.mode, diff: g.diff, w
 function boot(d) {
   const code = Net.cleanCode(new URLSearchParams(location.search).get('room')), inRoom = code && Net.kind;
   if (!inRoom && d && (d.v === 4 || d.v === 5) && MAPS[homeOf(d)]) { Object.assign(pick, { map: homeOf(d), mode: d.mode, diff: d.diff }); resetBots(); loadRun(d); me = d.me; }
-  pick.co = false; fit(); tools(); pick.co = false; if (inRoom) enterRoom(code); else if (loadTurns()) {} else if (!g.wave) { setup(); if (code) { $('setP').hidden = false; $('setP').textContent = 'Rooms do not work in this preview. Open the link in its own tab.'; } } else shutAll(); requestAnimationFrame(frame);
+  pick.co = false; fit(); tools(); pick.co = false; if (inRoom) enterRoom(code); else if (loadTurns()) {} else if (!g.wave) { setup(); if (code) { $('setP').hidden = false; $('setP').textContent = 'Rooms do not work in this preview. Open the link in its own tab.'; } } else shutAll(); if (Accounts.who == null) whoOpen(); requestAnimationFrame(frame);
 }
 if (hot && hot.snapshot) hot.snapshot(() => ended(g) || team || turns ? {} : packRun());
 hot && hot.ready ? hot.ready(boot) : boot({});
