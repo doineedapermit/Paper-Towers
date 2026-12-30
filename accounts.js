@@ -1,7 +1,9 @@
 // Three players whose results follow them to any device. There are no passwords: whoever has the link can pick a name.
 // Results are always kept on the device first, then merged with the online copy (accounts.sql). Merging only ever keeps the better result.
 const Accounts = (() => {
-  const NAMES = ['Ivan', 'Alex', 'Nikolai'], TEST = 'Max', /* everything open, for trying things out. His results stay on the device */ FIELDS = { wave: 9999, medals: 3, time: 999999 };
+  // On GitHub Pages (where Flash shows the game) everybody is a guest: strangers must not see or change the three players' results.
+  const OPEN = location.hostname.endsWith('.github.io');
+  const NAMES = OPEN ? [] : ['Ivan', 'Alex', 'Nikolai'], TEST = 'Max', /* everything open, for trying things out. His results stay on the device */ FIELDS = { wave: 9999, medals: 3, time: 999999 };
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const keyOf = n => n ? 'pf-best.' + n : 'pf-best'; // a guest keeps the results that were on the device before accounts came
   function merge(a, b) {
@@ -9,12 +11,12 @@ const Accounts = (() => {
     return out;
   }
   const same = (a, b) => { const s = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k].wave, o[k].medals, o[k].time])); return s(a) === s(b); };
-  const online = typeof ONLINE !== 'undefined' && !!(ONLINE.url && ONLINE.key);
+  const online = !OPEN && typeof ONLINE !== 'undefined' && !!(ONLINE.url && ONLINE.key);
   async function ask(path, body) {
     const r = await fetch(ONLINE.url + '/rest/v1/' + path, { method: body ? 'POST' : 'GET', headers: { apikey: ONLINE.key, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined });
     if (!r.ok) throw new Error('results: ' + r.status); return r.json();
   }
-  let who = get('pf-who'), state = 'wait', busy = null, again = false, tell = () => {}; if (who !== '' && who !== TEST && !NAMES.includes(who)) who = null;
+  let who = get('pf-who'), state = 'wait', busy = null, again = false, tell = () => {}; if (who !== '' && who !== TEST && !NAMES.includes(who)) who = null; if (OPEN) who = '';
   const bests = n => merge(get(keyOf(n ?? who)), {});
   // state: 'wait' not tried yet, 'saved' online copy is up to date, 'local' only on this device for now
   function sync() {
@@ -23,7 +25,7 @@ const Accounts = (() => {
   }
   addEventListener('online', sync); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   return {
-    NAMES, TEST, merge, online, get who() { return who; }, get state() { return state; }, bests: () => bests(), of: n => bests(n), watch(f) { tell = f; }, sync,
+    OPEN, NAMES, TEST, merge, online, get who() { return who; }, get state() { return state; }, bests: () => bests(), of: n => bests(n), watch(f) { tell = f; }, sync,
     save(all) { set(keyOf(who), merge(bests(), all)); if (who) state = 'wait'; sync(); },
     // the first account picked on a device takes over what was already won there
     choose(n) { who = n === TEST || NAMES.includes(n) ? n : ''; set('pf-who', who); if (who && who !== TEST) { const old = get('pf-best'); if (old && Object.keys(old).length) { set(keyOf(who), merge(bests(), old)); try { localStorage.removeItem('pf-best'); } catch {} } } state = 'wait'; return sync(); },

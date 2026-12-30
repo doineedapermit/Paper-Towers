@@ -381,7 +381,7 @@ function whoPick(n) {
 }
 $('bWho').onclick = whoOpen; $('whos').onclick = e => { const b = e.target.closest('button'); if (b) whoPick(b.dataset.who); }; $('whoGuest').onclick = () => whoPick(''); $('whoMax').onclick = () => whoPick(Accounts.TEST);
 $('whoS').onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape' && Accounts.who != null) { $('whoS').hidden = true; $('bWho').focus(); } };
-Accounts.watch(news => { bests = Accounts.bests(); whoTag(); if (news && !crew) sheet(); }); Accounts.sync();
+$('bWho').hidden = Accounts.OPEN; Accounts.watch(news => { bests = Accounts.bests(); whoTag(); if (news && !crew) sheet(); }); Accounts.sync();
 
 
 // ---------- rooms: net.js does the talking, this part shows it ----------

@@ -1,0 +1,16 @@
+{
+  "maker": "doineedapermit",
+  "title": "Paper Towers",
+  "summary": "World War One tower defense with fifty maps. Play alone or with up to three friends.",
+  "entry": "index.html",
+  "thumbnail": "thumb.jpg",
+  "tags": [
+    "defense",
+    "strategy",
+    "multiplayer"
+  ],
+  "size": [
+    1000,
+    560
+  ]
+}
